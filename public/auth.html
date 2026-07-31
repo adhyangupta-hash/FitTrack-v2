@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Log In or Sign Up | FitTrack</title>
+  <meta name="description" content="Create your free FitTrack account and start logging workouts, meals and progress today.">
+  <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+  <link rel="stylesheet" href="css/auth.css">
+</head>
+<body>
+
+  <!-- ==============================================
+       LEFT HALF: brand artwork and a motivational quote.
+       On phones this whole panel is hidden (see auth.css) so the
+       form gets the full width of the screen.
+       ============================================== -->
+  <div class="auth-layout">
+
+    <aside class="auth-visual">
+      <!-- Locally drawn SVG poster - no external image host involved -->
+      <img src="assets/auth-side.svg" alt="" class="auth-visual-img">
+
+      <div class="auth-visual-content">
+        <a href="landing.html" class="auth-brand">
+          <img src="assets/favicon.svg" alt="" class="auth-brand-mark">
+          <span>FitTrack</span>
+        </a>
+
+        <blockquote class="auth-quote">
+          &ldquo;The only bad workout is the one that didn&rsquo;t happen.&rdquo;
+        </blockquote>
+        <p class="auth-quote-by">Train consistently. Track everything. Watch it compound.</p>
+
+        <ul class="auth-visual-stats">
+          <li><strong>25+</strong><span>Exercises</span></li>
+          <li><strong>7</strong><span>Muscle groups</span></li>
+          <li><strong>4</strong><span>Programs</span></li>
+        </ul>
+      </div>
+    </aside>
+
+    <!-- ==============================================
+         RIGHT HALF: the actual form, then the plan cards.
+         ============================================== -->
+    <main class="auth-panel">
+
+      <!-- Small back link, useful on mobile where the left panel is hidden -->
+      <a href="landing.html" class="auth-back">&larr; Back to home</a>
+
+      <div class="auth-card">
+        <h1 class="auth-title" id="auth-title">Welcome back</h1>
+        <p class="auth-subtitle" id="auth-subtitle">Log in to pick up where you left off.</p>
+
+        <!-- ---- Tab switcher ----------------------------------------
+             The <span class="auth-tab-slider"> is the little pill that
+             slides behind whichever tab is active. auth.js moves it by
+             changing its CSS transform.
+             --------------------------------------------------------- -->
+        <div class="auth-tabs">
+          <span class="auth-tab-slider" id="tab-slider"></span>
+          <button type="button" class="auth-tab is-active" id="tab-login" data-tab="login">Log In</button>
+          <button type="button" class="auth-tab" id="tab-signup" data-tab="signup">Sign Up</button>
+        </div>
+
+        <!-- ---- LOG IN FORM ---------------------------------------- -->
+        <!-- novalidate turns off the browser's own bubble messages so our
+             own inline error text is the only thing the user sees. -->
+        <form class="auth-form" id="login-form" novalidate>
+          <div class="field">
+            <label for="login-email">Email address</label>
+            <input type="email" id="login-email" name="email" placeholder="you@example.com" autocomplete="email">
+            <span class="field-error" id="login-email-error"></span>
+          </div>
+
+          <div class="field">
+            <label for="login-password">Password</label>
+            <div class="password-wrap">
+              <input type="password" id="login-password" name="password" placeholder="Your password" autocomplete="current-password">
+              <button type="button" class="password-toggle" data-target="login-password" aria-label="Show password">Show</button>
+            </div>
+            <span class="field-error" id="login-password-error"></span>
+          </div>
+
+          <!-- Errors coming back from the server (e.g. wrong password) -->
+          <p class="form-message" id="login-message"></p>
+
+          <button type="submit" class="btn btn-primary btn-block" id="login-submit">Log In</button>
+        </form>
+
+        <!-- ---- SIGN UP FORM --------------------------------------- -->
+        <form class="auth-form is-hidden" id="signup-form" novalidate>
+          <div class="field">
+            <label for="signup-name">Full name</label>
+            <input type="text" id="signup-name" name="name" placeholder="Adhyan Gupta" autocomplete="name">
+            <span class="field-error" id="signup-name-error"></span>
+          </div>
+
+          <div class="field">
+            <label for="signup-email">Email address</label>
+            <input type="email" id="signup-email" name="email" placeholder="you@example.com" autocomplete="email">
+            <span class="field-error" id="signup-email-error"></span>
+          </div>
+
+          <div class="field">
+            <label for="signup-password">Password</label>
+            <div class="password-wrap">
+              <input type="password" id="signup-password" name="password" placeholder="At least 8 characters" autocomplete="new-password">
+              <button type="button" class="password-toggle" data-target="signup-password" aria-label="Show password">Show</button>
+            </div>
+
+            <!-- Password strength meter: 4 bars that fill up as the
+                 password gets stronger. auth.js adds the colour classes. -->
+            <div class="strength" id="strength-meter" hidden>
+              <div class="strength-bars">
+                <span class="strength-bar"></span>
+                <span class="strength-bar"></span>
+                <span class="strength-bar"></span>
+                <span class="strength-bar"></span>
+              </div>
+              <span class="strength-label" id="strength-label">Weak</span>
+            </div>
+
+            <span class="field-error" id="signup-password-error"></span>
+          </div>
+
+          <div class="field">
+            <label for="signup-confirm">Confirm password</label>
+            <div class="password-wrap">
+              <input type="password" id="signup-confirm" name="confirm" placeholder="Type it once more" autocomplete="new-password">
+              <button type="button" class="password-toggle" data-target="signup-confirm" aria-label="Show password">Show</button>
+            </div>
+            <span class="field-error" id="signup-confirm-error"></span>
+          </div>
+
+          <p class="form-message" id="signup-message"></p>
+
+          <button type="submit" class="btn btn-primary btn-block" id="signup-submit">Create My Account</button>
+        </form>
+      </div>
+
+      <!-- ==============================================
+           SUBSCRIPTION PLANS (demonstration only)
+           Clicking a card just records which plan was chosen so it can
+           be saved next to the user in the database. There is no
+           payment gateway anywhere in this project.
+           ============================================== -->
+      <section class="plans">
+        <header class="plans-head">
+          <h2>Choose your plan</h2>
+          <p>Pick one now &mdash; you can change it any time.</p>
+        </header>
+
+        <div class="plan-grid">
+
+          <!-- data-plan is what auth.js reads and sends to the server -->
+          <button type="button" class="plan-card is-selected" data-plan="trial">
+            <span class="plan-name">Free Trial</span>
+            <span class="plan-price">&#8377;0<small>/7 days</small></span>
+            <ul class="plan-features">
+              <li>Full workout logger</li>
+              <li>All 25+ exercises</li>
+              <li>Progress charts</li>
+              <li>Nutrition &amp; water tracking</li>
+            </ul>
+            <span class="plan-check">Selected</span>
+          </button>
+
+          <button type="button" class="plan-card is-popular" data-plan="pro">
+            <span class="plan-badge">Most Popular</span>
+            <span class="plan-name">Pro</span>
+            <span class="plan-price">&#8377;299<small>/month</small></span>
+            <ul class="plan-features">
+              <li>Everything in Free Trial</li>
+              <li>Custom program builder</li>
+              <li>AI coach conversations</li>
+              <li>Export your data to CSV</li>
+            </ul>
+            <span class="plan-check">Selected</span>
+          </button>
+
+          <button type="button" class="plan-card" data-plan="elite">
+            <span class="plan-name">Elite</span>
+            <span class="plan-price">&#8377;599<small>/month</small></span>
+            <ul class="plan-features">
+              <li>Everything in Pro</li>
+              <li>Full HD video library</li>
+              <li>Achievement badge system</li>
+              <li>Priority support</li>
+            </ul>
+            <span class="plan-check">Selected</span>
+          </button>
+
+        </div>
+
+        <p class="plans-note">
+          Demo only. No payment is processed. Choosing a plan simply stores its
+          name against your account in the local database.
+        </p>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- Small pop-up message holder used for success / error toasts -->
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="js/auth.js"></script>
+</body>
+</html>

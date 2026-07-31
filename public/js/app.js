@@ -1,11 +1,15 @@
-// FitTrack Pro - Core Application Engine (Aesthetics: FitMonks Dark/Neon)
+// FitTrack - Core Application Engine
 
 // Global State Object
+// ------------------------------------------------------------------
+// Everything below is the user's own fitness data and it lives entirely
+// in the browser's localStorage. The server never sees any of it - the
+// server's only job in this project is checking who you are.
+// (Account details such as name, email and plan come from the database
+//  instead, and are held in the separate `currentUser` variable further
+//  down this file.)
+// ------------------------------------------------------------------
 let state = {
-  auth: {
-    isLoggedIn: false,
-    userEmail: null
-  },
   profile: {
     name: "Beginner Ben",
     gender: "Male",
@@ -29,7 +33,10 @@ let state = {
   nutrition: {}, // { "YYYY-MM-DD": { calories: 0, protein: 0, carbs: 0, fats: 0, water: 0, foods: [] } }
   goals: [],
   weightLogs: [], // { date: "YYYY-MM-DD", weight: 74.5 }
-  savedVideos: [], // Array of exercise IDs
+  savedVideos: [], // Array of exercise IDs the user bookmarked
+  likedVideos: [], // Array of exercise IDs the user pressed Like on
+  unlockedBadges: [], // Array of achievement IDs already earned
+  theme: "dark", // "dark" or "light" - remembered between visits
   customPrograms: [] // Array of { name, description, days, exercises: [ids] }
 };
 
@@ -79,24 +86,50 @@ let restTimeTotal = 0;
 let weightChartInstance = null;
 let volumeChartInstance = null;
 
-// Initializer
-document.addEventListener("DOMContentLoaded", () => {
+// ==============================================
+// INITIALISER - the first thing that runs
+// ==============================================
+// "DOMContentLoaded" fires once the browser has finished reading the
+// HTML, which guarantees every element we look for actually exists.
+//
+// Notice this function is `async` and its very first real step is the
+// login check. Nothing else is drawn until that check passes, so a
+// logged-out visitor never gets a glimpse of somebody else's dashboard.
+document.addEventListener("DOMContentLoaded", async () => {
+  // STEP 1: prove the visitor is logged in. If not, checkLoginOrRedirect()
+  // sends them to auth.html and returns false, and we stop right here.
+  const isLoggedIn = await checkLoginOrRedirect();
+  if (!isLoggedIn) return;
+
+  // STEP 2: the visitor is genuine, so reveal the application.
+  // (dashboard.html starts with the app hidden to prevent a flash of
+  //  content while step 1 is still waiting for the server.)
+  document.getElementById("app-container").style.display = "flex";
+
+  // STEP 3: load their saved fitness data out of localStorage.
   loadStateFromLocalStorage();
   initializeDefaultData();
   lucide.createIcons();
-  
-  // Auth and workspace visibility sync
-  toggleAppVisibility();
-  
-  // Render static data panels
+
+  // Put the saved dark/light theme back on straight away, before
+  // anything is drawn, so the page never flashes the wrong colours.
+  applyTheme(state.theme);
+
+  // STEP 4: put their name and plan badge into the interface.
+  applyAccountToUI();
+
+  // STEP 5: render the panels that are built from fixed data.
   populateExerciseLibrary();
   renderVideosPlatform();
   renderProgramsList();
-  
-  // Sync Profile displays
-  syncProfileUI();
-  
-  // Check active timers
+
+  // STEP 6: open whichever tab the address bar asks for (#nutrition etc),
+  // defaulting to the dashboard.
+  const startingTab = window.location.hash.replace("#", "") || "dashboard";
+  switchTab(startingTab);
+
+  // STEP 7: if a workout was running when the page was last closed,
+  // pick its timer back up where it left off.
   resumeActiveWorkoutTimerIfRunning();
 });
 
@@ -119,6 +152,16 @@ function saveStateToLocalStorage() {
 }
 
 function initializeDefaultData() {
+  // --- Backfill any keys that are missing ---------------------------
+  // Someone who used an older version of FitTrack has a saved state that
+  // does not contain the newer keys. loadStateFromLocalStorage replaces
+  // our whole `state` object with theirs, so without these three lines
+  // the new features would crash on "cannot read property of undefined".
+  if (!state.likedVideos) state.likedVideos = [];
+  if (!state.unlockedBadges) state.unlockedBadges = [];
+  if (!state.theme) state.theme = "dark";
+  if (!state.savedVideos) state.savedVideos = [];
+
   // Setup default goals if empty
   if (!state.goals || state.goals.length === 0) {
     state.goals = [
@@ -133,16 +176,25 @@ function initializeDefaultData() {
     // Generate some mock history for the chart
     const today = new Date();
     state.weightLogs = [];
-    for (let i = 5; i >= 0; i--) {
+    // Counting down to 1, NOT to 0. When this loop reached 0 it produced
+    // an entry dated today, and the line after the loop then added a
+    // second one for today as well - so a brand new account started with
+    // two conflicting weigh-ins on the same date.
+    for (let i = 6; i >= 1; i--) {
       const d = new Date();
       d.setDate(today.getDate() - i * 4);
       state.weightLogs.push({
         date: d.toISOString().split("T")[0],
-        weight: (state.profile.weight - (i * 0.4) + (Math.random() * 0.3)).toFixed(1)
+        weight: (state.profile.weight - (i * 0.4) + (Math.random() * 0.3)).toFixed(1),
+        // seeded: true marks this as demonstration data that the app
+        // invented, not something the user typed in. The achievement
+        // badges ignore seeded rows, otherwise you would be handed the
+        // "Tracking Everything" badge before doing anything at all.
+        seeded: true
       });
     }
     // ensure latest matches profile weight
-    state.weightLogs.push({ date: getTodayDateString(), weight: state.profile.weight });
+    state.weightLogs.push({ date: getTodayDateString(), weight: state.profile.weight, seeded: true });
   }
 
   // Setup today's nutrition log if empty
@@ -163,11 +215,9 @@ function initializeDefaultData() {
 // TAB NAVIGATION / ROUTING
 // ==============================================
 function switchTab(tabId) {
-  // Session check guard
-  if (!state.auth || !state.auth.isLoggedIn) {
-    toggleAppVisibility();
-    return;
-  }
+  // Safety net: switchTab is also reachable from the address bar hash, so
+  // refuse to do anything until the login check has filled in currentUser.
+  if (!currentUser) return;
 
   // Update nav link UI
   const navItems = document.querySelectorAll(".nav-item");
@@ -239,9 +289,24 @@ function renderDashboardView() {
   document.getElementById("dash-fats-val").textContent = `${Math.round(nutLog.fats)} / 65g`;
 
   // Streak & Workouts count
-  document.getElementById("dash-streak-val").textContent = `${calculateStreak()} Days`;
+  const streak = calculateStreak();
+  document.getElementById("dash-streak-val").textContent = `${streak} Days`;
+  // The flame animation only runs when there is actually a streak alive.
+  document.getElementById("dash-streak-flame").classList.toggle("is-burning", streak > 0);
+
   document.getElementById("dash-water-val").textContent = `${(nutLog.water / 250).toFixed(0)} / 8 cups`;
   document.getElementById("dash-total-workouts-val").textContent = `${state.workouts.length} Completed`;
+
+  // The interactive dashboard blocks. Every one of these reads the same
+  // `state` object, so calling renderDashboardView() after any change
+  // keeps the whole page consistent with one line.
+  renderWorkoutOfTheDay();
+  renderQuickActions();
+  renderWeekStrip();
+  renderAchievements();
+  renderReportCard();
+  renderPersonalRecords();
+  renderLeaderboard();
 
   // Day Name
   const days = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
@@ -277,7 +342,7 @@ function renderDashboardView() {
     item.innerHTML = `
       <div class="goal-header-row">
         <div style="display:flex; align-items:center; gap:0.5rem">
-          <i data-lucide="${goal.type === 'Weight' ? 'scale' : goal.type === 'Hydration' ? 'droplet' : 'calendar'}" style="width:18px; height:18px; color:var(--neon-cyan)"></i>
+          <i data-lucide="${goal.type === 'Weight' ? 'scale' : goal.type === 'Hydration' ? 'droplet' : 'calendar'}" style="width:18px; height:18px; color:var(--chalk)"></i>
           <span class="goal-title-lbl">${goal.title}</span>
         </div>
         <span class="goal-percent-lbl">${pct}% (${goal.current}/${goal.target} ${goal.unit})</span>
@@ -417,7 +482,7 @@ function renderRecentHistoryLogs() {
         <h4 style="font-size: 0.95rem;">${w.name}</h4>
         <span style="font-size: 0.75rem; color: var(--text-secondary);">${dStr} • ${Math.round(w.duration / 60)} mins</span>
       </div>
-      <div style="font-size: 0.8rem; font-weight: 700; color: var(--neon-lime); text-align: right;">
+      <div style="font-size: 0.8rem; font-weight: 700; color: var(--cream); text-align: right;">
         <div>${w.totalVolume} kg</div>
         <div style="font-size:0.7rem; color: var(--text-muted)">${w.totalSets} sets</div>
       </div>
@@ -542,8 +607,15 @@ function populateExerciseLibrary() {
     card.className = "card exercise-card";
     card.onclick = () => openExerciseDetailsModal(ex.id);
     
+    // ex.image is a real photograph stored in assets/exercises/.
+    // loading="lazy" tells the browser not to download a picture until it
+    // is close to being scrolled into view, which keeps the page quick
+    // even though there are 25 of them.
     card.innerHTML = `
-      <span class="ex-card-tag tag-${ex.muscleGroup.toLowerCase()}">${ex.muscleGroup}</span>
+      <div class="ex-card-photo">
+        <img src="${ex.image}" alt="${ex.name}" loading="lazy">
+        <span class="ex-card-tag tag-${ex.muscleGroup.toLowerCase()}">${ex.muscleGroup}</span>
+      </div>
       <h3>${ex.name}</h3>
       <p>${ex.description}</p>
       <div class="ex-meta-row">
@@ -595,6 +667,9 @@ function renderVideosPlatform() {
   const activeTab = document.querySelector(".video-categories .category-tab.active");
   const cat = activeTab ? activeTab.getAttribute("data-category") : "All";
 
+  // Change the banner wording and artwork to match the chosen category.
+  updateCategoryBanner(cat);
+
   EXERCISES.forEach(ex => {
     const isSaved = state.savedVideos.includes(ex.id);
     
@@ -616,30 +691,35 @@ function renderVideosPlatform() {
 
 function buildVideoCard(ex) {
   const isSaved = state.savedVideos.includes(ex.id);
+  const isLiked = (state.likedVideos || []).includes(ex.id);
+
   const div = document.createElement("div");
   div.className = "video-card";
   div.onclick = () => openExerciseDetailsModal(ex.id);
-  
-  // Extract a nice frame from Pexels video poster/thumbnail if available, else standard fallback
-  // Pexels URLs support poster retrieval by replacing video file path
-  const posterUrl = "https://images.pexels.com/photos/1552244/pexels-photo-1552244.jpeg?auto=compress&cs=tinysrgb&w=500";
+
+  // A real photograph, stored in this project under assets/exercises/.
+  // Keeping the files local (rather than linking to a photo website)
+  // means the pictures still work with no internet connection and can
+  // never turn into a broken-image icon.
+  const posterUrl = ex.image;
 
   div.innerHTML = `
     <div class="video-card-thumbnail-container">
-      <img src="${posterUrl}" class="video-card-thumbnail" alt="${ex.name}">
+      <img src="${posterUrl}" class="video-card-thumbnail" alt="${ex.name} demonstration" loading="lazy">
       <div class="video-card-overlay">
         <span class="video-card-category">${ex.muscleGroup}</span>
         <div class="video-play-btn"><i data-lucide="play" style="fill:currentColor; margin-left: 2px;"></i></div>
-        <span class="video-duration">0:15 Loop</span>
+        <span class="video-duration">${estimateVideoLength(ex.id)} loop</span>
       </div>
+      <span class="video-difficulty-pill">${ex.difficulty}</span>
     </div>
     <div style="padding: 1rem; background-color: var(--bg-card); display:flex; flex-direction:column; gap:0.25rem;">
       <span class="video-card-title">${ex.name}</span>
-      <span style="font-size:0.75rem; color:var(--text-secondary)">Demonstration & form tips</span>
+      <span style="font-size:0.75rem; color:var(--text-secondary)">${ex.equipment}</span>
     </div>
     <div class="video-card-actions" onclick="event.stopPropagation()">
-      <button class="video-action-btn like-btn" onclick="toggleLikeVideo('${ex.id}', this)">
-        <i data-lucide="heart" style="width:16px; height:16px;"></i> Like
+      <button class="video-action-btn like-btn ${isLiked ? 'active' : ''}" onclick="toggleLikeVideo('${ex.id}', this)">
+        <i data-lucide="heart" style="width:16px; height:16px;"></i> ${isLiked ? 'Liked' : 'Like'}
       </button>
       <button class="video-action-btn save-btn ${isSaved ? 'active' : ''}" onclick="toggleSaveVideo('${ex.id}')">
         <i data-lucide="bookmark" style="width:16px; height:16px;"></i> ${isSaved ? 'Saved' : 'Save'}
@@ -647,6 +727,20 @@ function buildVideoCard(ex) {
     </div>
   `;
   return div;
+}
+
+// Give every clip a believable, but always identical, duration.
+// We add up the letter codes of the exercise id to get a number, then
+// use the remainder to pick a length between 12 and 41 seconds. The same
+// id therefore always produces the same duration, which stops the labels
+// flickering to a new value every time the grid is redrawn.
+function estimateVideoLength(id) {
+  let total = 0;
+  for (let i = 0; i < id.length; i++) {
+    total += id.charCodeAt(i);
+  }
+  const seconds = 12 + (total % 30);
+  return "0:" + String(seconds).padStart(2, "0");
 }
 
 function filterVideoCategory(category) {
@@ -663,23 +757,38 @@ function filterVideoCategory(category) {
 }
 
 function toggleLikeVideo(id, btnEl) {
-  btnEl.classList.toggle("active");
-  if (btnEl.classList.contains("active")) {
-    btnEl.style.color = "var(--neon-red)";
-    showToast("Liked video tutorial!", "red");
+  // Make sure the list exists. Anyone who used the app before this
+  // feature was added will have a saved state without this key.
+  if (!state.likedVideos) state.likedVideos = [];
+
+  const index = state.likedVideos.indexOf(id);
+
+  if (index > -1) {
+    // Already liked, so this click is an un-like.
+    // splice(index, 1) removes exactly one item at that position.
+    state.likedVideos.splice(index, 1);
+    btnEl.classList.remove("active");
+    btnEl.innerHTML = '<i data-lucide="heart" style="width:16px; height:16px;"></i> Like';
   } else {
-    btnEl.style.color = "var(--text-secondary)";
+    state.likedVideos.push(id);
+    btnEl.classList.add("active");
+    btnEl.innerHTML = '<i data-lucide="heart" style="width:16px; height:16px;"></i> Liked';
+    showToast("Liked video tutorial!", "danger");
   }
+
+  // Write it to localStorage so the like survives a page refresh.
+  saveStateToLocalStorage();
+  lucide.createIcons();
 }
 
 function toggleSaveVideo(id) {
   const idx = state.savedVideos.indexOf(id);
   if (idx > -1) {
     state.savedVideos.splice(idx, 1);
-    showToast("Removed video from saved list.", "cyan");
+    showToast("Removed video from saved list.", "chalk");
   } else {
     state.savedVideos.push(id);
-    showToast("Saved video tutorial!", "cyan");
+    showToast("Saved video tutorial!", "chalk");
   }
   saveStateToLocalStorage();
   renderVideosPlatform();
@@ -734,7 +843,7 @@ function renderProgramsList() {
     card.innerHTML = `
       <div class="program-card-header">
         <h3>${prog.name}</h3>
-        <span style="background:rgba(204,255,0,0.08); color:var(--neon-lime); font-size:0.75rem; padding:0.25rem 0.5rem; border-radius:4px; font-weight:700;">
+        <span style="background:rgba(239, 227, 204,0.08); color:var(--cream); font-size:0.75rem; padding:0.25rem 0.5rem; border-radius:4px; font-weight:700;">
           ${prog.difficulty || 'Custom'}
         </span>
       </div>
@@ -798,7 +907,7 @@ function startProgramWorkout(progId) {
   
   // Switch to tracker tab
   switchTab("tracker");
-  showToast(`Started program: ${prog.name}`, "lime");
+  showToast(`Started program: ${prog.name}`, "cream");
 }
 
 // --- Custom program builder form control ---
@@ -860,7 +969,7 @@ function saveCustomProgram(event) {
 
   state.customPrograms.push(newProg);
   saveStateToLocalStorage();
-  showToast("Saved custom program!", "lime");
+  showToast("Saved custom program!", "cream");
   switchProgramTab("ready");
 }
 
@@ -886,12 +995,12 @@ function initProgressCharts() {
       datasets: [{
         label: "Body Weight (kg)",
         data: weightData,
-        borderColor: "#ccff00",
-        backgroundColor: "rgba(204, 255, 0, 0.05)",
+        borderColor: "#efe3cc",
+        backgroundColor: "rgba(239, 227, 204, 0.05)",
         fill: true,
         tension: 0.35,
         borderWidth: 3,
-        pointBackgroundColor: "#ccff00",
+        pointBackgroundColor: "#efe3cc",
         pointBorderColor: "#08080a",
         pointBorderWidth: 2,
         pointRadius: 5
@@ -957,17 +1066,17 @@ function calculateAndRenderBMI() {
   document.getElementById("bmi-display-val").textContent = bmi;
   
   let status = "Normal Weight";
-  let color = "var(--neon-lime)";
+  let color = "var(--cream)";
   
   if (bmi < 18.5) {
     status = "Underweight";
-    color = "var(--neon-cyan)";
+    color = "var(--chalk)";
   } else if (bmi >= 25 && bmi < 29.9) {
     status = "Overweight";
-    color = "var(--neon-orange)";
+    color = "var(--tan)";
   } else if (bmi >= 30) {
     status = "Obese";
-    color = "var(--neon-red)";
+    color = "var(--danger)";
   }
 
   const statEl = document.getElementById("bmi-display-status");
@@ -982,13 +1091,13 @@ function logNewWeight(event) {
 
   const dateStr = getTodayDateString();
   
-  // Update in history or add
-  const existingIndex = state.weightLogs.findIndex(w => w.date === dateStr);
-  if (existingIndex > -1) {
-    state.weightLogs[existingIndex].weight = inputVal;
-  } else {
-    state.weightLogs.push({ date: dateStr, weight: inputVal });
-  }
+  // Replace any entry already on today's date with this one.
+  // We deliberately drop the old object rather than editing its weight,
+  // because an example row carries seeded: true. Editing it in place
+  // would keep that flag, and the achievement badges skip seeded rows -
+  // so a genuine weigh-in would not have counted towards them.
+  state.weightLogs = state.weightLogs.filter(w => w.date !== dateStr);
+  state.weightLogs.push({ date: dateStr, weight: inputVal });
 
   // Sync profile current weight
   state.profile.weight = inputVal;
@@ -1002,7 +1111,7 @@ function logNewWeight(event) {
   }
 
   saveStateToLocalStorage();
-  showToast(`Logged weight: ${inputVal} kg`, "lime");
+  showToast(`Logged weight: ${inputVal} kg`, "cream");
   document.getElementById("log-weight-val").value = "";
   
   initProgressCharts();
@@ -1021,7 +1130,7 @@ function renderWeightHistoryList() {
     row.className = "weight-log-row";
     row.innerHTML = `
       <span>${new Date(log.date).toLocaleDateString(undefined, {month: "short", day: "numeric", year: "numeric"})}</span>
-      <strong style="color:var(--neon-lime)">${log.weight} kg</strong>
+      <strong style="color:var(--cream)">${log.weight} kg</strong>
     `;
     container.appendChild(row);
   });
@@ -1044,7 +1153,7 @@ function renderNutritionView() {
   // Status text
   document.getElementById("nutri-status-text").innerHTML = 
     nutLog.calories >= state.profile.calorieTarget 
-    ? `<strong style="color:var(--neon-lime)">Goal Reached!</strong> You logged ${Math.round(nutLog.calories)} calories.`
+    ? `<strong style="color:var(--cream)">Goal Reached!</strong> You logged ${Math.round(nutLog.calories)} calories.`
     : `You need <strong style="color:#fff">${Math.round(state.profile.calorieTarget - nutLog.calories)}</strong> more kcal today.`;
 
   // Macro labels & bars
@@ -1127,7 +1236,7 @@ function logNewFood(event) {
   log.fats += fats;
 
   saveStateToLocalStorage();
-  showToast(`Food logged: ${name}`, "lime");
+  showToast(`Food logged: ${name}`, "cream");
   
   // reset forms
   document.getElementById("food-name").value = "";
@@ -1154,7 +1263,7 @@ function deleteFoodLog(index) {
   }
 
   saveStateToLocalStorage();
-  showToast("Food log removed.", "cyan");
+  showToast("Food log removed.", "chalk");
   renderNutritionView();
 }
 
@@ -1174,7 +1283,7 @@ function addWaterMl(amount) {
   }
 
   saveStateToLocalStorage();
-  showToast(`Logged ${amount}ml water!`, "cyan");
+  showToast(`Logged ${amount}ml water!`, "chalk");
   renderNutritionView();
 }
 
@@ -1218,7 +1327,7 @@ function resetWaterIntake() {
     hydGoal.completed = false;
   }
   saveStateToLocalStorage();
-  showToast("Hydration logs reset.", "cyan");
+  showToast("Hydration logs reset.", "chalk");
   renderNutritionView();
 }
 
@@ -1378,7 +1487,7 @@ function loadCustomAiWorkout(name, exerciseIds) {
   saveStateToLocalStorage();
   resumeActiveWorkoutTimerIfRunning();
   switchTab("tracker");
-  showToast(`Loaded: ${name}`, "lime");
+  showToast(`Loaded: ${name}`, "cream");
 }
 
 // --- 9. PROFILE PAGE ---
@@ -1397,6 +1506,9 @@ function saveUserProfile(event) {
   event.preventDefault();
   
   state.profile.name = document.getElementById("prof-name").value;
+  // Remember that the user typed this name themselves, so that the name
+  // from the sign-up database does not overwrite it on the next reload.
+  state.profile.nameSetByUser = true;
   state.profile.gender = document.getElementById("prof-gender").value;
   state.profile.age = parseInt(document.getElementById("prof-age").value);
   state.profile.height = parseInt(document.getElementById("prof-height").value);
@@ -1416,7 +1528,7 @@ function saveUserProfile(event) {
 
   saveStateToLocalStorage();
   syncProfileUI();
-  showToast("Profile settings updated!", "lime");
+  showToast("Profile settings updated!", "cream");
   switchTab("dashboard");
 }
 
@@ -1447,7 +1559,7 @@ function startNewEmptyWorkout() {
   saveStateToLocalStorage();
   resumeActiveWorkoutTimerIfRunning();
   switchTab("tracker");
-  showToast("Started empty workout session!", "lime");
+  showToast("Started empty workout session!", "cream");
 }
 
 function resumeActiveWorkoutTimerIfRunning() {
@@ -1577,7 +1689,7 @@ function selectExerciseForActiveWorkout(id) {
   saveStateToLocalStorage();
   closeWorkoutExercisePicker();
   renderActiveWorkoutPanel();
-  showToast(`Added: ${dbEx.name}`, "lime");
+  showToast(`Added: ${dbEx.name}`, "cream");
 }
 
 // REST TIMER HANDLERS
@@ -1638,7 +1750,7 @@ function playRestAlertSound() {
 function cancelWorkout() {
   if (confirm("Are you sure you want to cancel this active workout? All logged sets for this session will be lost.")) {
     cancelWorkoutSilent();
-    showToast("Workout session discarded.", "red");
+    showToast("Workout session discarded.", "danger");
   }
 }
 
@@ -1712,7 +1824,7 @@ function finishWorkout() {
   };
 
   saveStateToLocalStorage();
-  showToast("Workout saved! Phenomenal job! 🎉", "lime");
+  showToast("Workout saved! Phenomenal job! 🎉", "cream");
   
   // Switch to dashboard
   switchTab("dashboard");
@@ -1800,16 +1912,16 @@ function formatTime(seconds) {
   return hStr + mStr + sStr;
 }
 
-function showToast(message, type = "lime") {
+function showToast(message, type = "cream") {
   const wrapper = document.getElementById("toast-container-wrapper");
   const toast = document.createElement("div");
-  // type can be: lime, cyan, orange, red
+  // type can be: cream (default), chalk, tan, danger
   toast.className = `toast ${type}`;
   
   let icon = "check-circle2";
-  if (type === "cyan") icon = "bookmark";
-  if (type === "orange") icon = "zap";
-  if (type === "red") icon = "trash-2";
+  if (type === "chalk") icon = "bookmark";
+  if (type === "tan") icon = "zap";
+  if (type === "danger") icon = "trash-2";
 
   toast.innerHTML = `
     <i data-lucide="${icon}"></i>
@@ -1839,128 +1951,131 @@ document.head.appendChild(style);
 // ==============================================
 // AUTHENTICATION & SESSION MANAGEMENT
 // ==============================================
+// This dashboard is a PROTECTED page. Before it shows anything it must
+// prove the visitor is logged in. The proof is a JWT token that auth.html
+// saved into localStorage after the server accepted their password.
+//
+// The flow is:
+//   1. Is there a token in localStorage?  No  -> bounce to auth.html
+//   2. Ask the server "GET /api/me" with that token.
+//   3. Server says 200 -> show the app and greet the user by name.
+//      Server says 401 -> the token is fake or expired, so bounce.
+// ==============================================
 
-function toggleAppVisibility() {
-  const landing = document.getElementById("landing-page-container");
-  const app = document.getElementById("app-container");
-  
-  if (state.auth && state.auth.isLoggedIn) {
-    landing.style.display = "none";
-    app.style.display = "flex";
-    
-    // Trigger render dashboard
-    const initialTab = window.location.hash.replace("#", "") || "dashboard";
-    if (initialTab === "landing" || initialTab === "") {
-      switchTab("dashboard");
-    } else {
-      switchTab(initialTab);
+// The same two keys auth.js writes to. They must match exactly.
+const TOKEN_KEY = "fittrack_token";
+const USER_KEY = "fittrack_user";
+
+// Holds the account details we get back from /api/me.
+let currentUser = null;
+
+// Send the visitor to the login page.
+function redirectToLogin() {
+  localStorage.removeItem(TOKEN_KEY);
+  localStorage.removeItem(USER_KEY);
+  window.location.replace("auth.html");
+}
+
+// ----------------------------------------------
+// THE GUARD
+// ----------------------------------------------
+// async means this function can "await" the server's reply without
+// freezing the page. It returns true only if the visitor is genuine.
+async function checkLoginOrRedirect() {
+  const token = localStorage.getItem(TOKEN_KEY);
+
+  // No token at all - there is nothing to verify, so leave immediately.
+  if (!token) {
+    redirectToLogin();
+    return false;
+  }
+
+  try {
+    // The server only trusts requests that carry the token in this header.
+    const response = await fetch("/api/me", {
+      headers: { Authorization: "Bearer " + token }
+    });
+
+    if (!response.ok) {
+      // 401 = token missing, edited by hand, or past its expiry date.
+      redirectToLogin();
+      return false;
     }
-  } else {
-    landing.style.display = "block";
-    app.style.display = "none";
-    window.location.hash = "landing";
-  }
-  lucide.createIcons();
-}
 
-function openAuthModal(tabType = "signin") {
-  document.getElementById("auth-modal").classList.add("active");
-  toggleAuthTab(tabType);
-}
+    const data = await response.json();
+    currentUser = data.user;
 
-function closeAuthModal() {
-  document.getElementById("auth-modal").classList.remove("active");
-}
+    // Keep a copy so the greeting can appear instantly on the next visit.
+    localStorage.setItem(USER_KEY, JSON.stringify(currentUser));
+    return true;
 
-function toggleAuthTab(tabType) {
-  const signinBtn = document.getElementById("auth-tab-signin");
-  const signupBtn = document.getElementById("auth-tab-signup");
-  const signinForm = document.getElementById("signin-form");
-  const signupForm = document.getElementById("signup-form");
-
-  if (tabType === "signin") {
-    signinBtn.classList.add("btn-primary");
-    signinBtn.style.borderBottomColor = "var(--neon-lime)";
-    signinBtn.style.color = "#fff";
-    
-    signupBtn.classList.remove("btn-primary");
-    signupBtn.style.borderBottomColor = "transparent";
-    signupBtn.style.color = "var(--text-secondary)";
-    
-    signinForm.style.display = "flex";
-    signupForm.style.display = "none";
-  } else {
-    signupBtn.classList.add("btn-primary");
-    signupBtn.style.borderBottomColor = "var(--neon-lime)";
-    signupBtn.style.color = "#fff";
-    
-    signinBtn.classList.remove("btn-primary");
-    signinBtn.style.borderBottomColor = "transparent";
-    signinBtn.style.color = "var(--text-secondary)";
-    
-    signupForm.style.display = "flex";
-    signinForm.style.display = "none";
+  } catch (err) {
+    // fetch() only throws when the network itself failed (server stopped).
+    // We do NOT log the user out for that - we simply fall back to the
+    // details we saved last time so the app still works offline.
+    console.warn("Could not reach the server, using saved profile.", err);
+    const cached = localStorage.getItem(USER_KEY);
+    if (cached) {
+      currentUser = JSON.parse(cached);
+      return true;
+    }
+    redirectToLogin();
+    return false;
   }
 }
 
-function handleUserSignIn(event) {
-  event.preventDefault();
-  const email = document.getElementById("signin-email").value.trim();
-  
-  // Set mock log in
-  state.auth.isLoggedIn = true;
-  state.auth.userEmail = email;
-  
-  // Sync display names
-  if (email.includes("@")) {
-    state.profile.name = email.split("@")[0].split(/[._-]/).map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(" ");
+// ----------------------------------------------
+// SHOW THE ACCOUNT DETAILS IN THE INTERFACE
+// ----------------------------------------------
+function applyAccountToUI() {
+  if (!currentUser) return;
+
+  // The account name from the database wins over the locally stored one,
+  // but only the first time (before the user edits their profile page).
+  if (!state.profile.nameSetByUser) {
+    state.profile.name = currentUser.name;
+    saveStateToLocalStorage();
   }
 
-  saveStateToLocalStorage();
-  closeAuthModal();
-  toggleAppVisibility();
-  showToast(`Welcome back, ${state.profile.name}!`, "lime");
-}
+  // Big greeting at the top of the dashboard.
+  const welcome = document.getElementById("welcome-text");
+  if (welcome) {
+    welcome.textContent = "Welcome back, " + currentUser.name.split(" ")[0];
+  }
 
-function handleUserSignUp(event) {
-  event.preventDefault();
-  const name = document.getElementById("signup-name").value.trim();
-  const email = document.getElementById("signup-email").value.trim();
-  const goal = document.getElementById("signup-goal").value;
+  // The small line under the name in the sidebar becomes the plan badge.
+  const roleEl = document.querySelector(".sidebar-profile .profile-role");
+  if (roleEl) roleEl.textContent = describePlan(currentUser);
 
-  state.auth.isLoggedIn = true;
-  state.auth.userEmail = email;
-  state.profile.name = name;
-  state.profile.goal = goal;
-
-  saveStateToLocalStorage();
   syncProfileUI();
-  closeAuthModal();
-  toggleAppVisibility();
-  showToast(`Welcome to FitTrack Pro, ${name}! 🎉`, "lime");
 }
 
-function loginWithDemoProfile() {
-  state.auth.isLoggedIn = true;
-  state.auth.userEmail = "guest@fittrack.com";
-  state.profile.name = "Beginner Ben";
-  state.profile.goal = "Lose Weight";
-  state.profile.weight = 74.5;
-  state.profile.height = 178;
+// Turn the stored plan into friendly text, e.g. "Free Trial - 5 days left".
+function describePlan(user) {
+  if (user.plan === "pro") return "Pro Member";
+  if (user.plan === "elite") return "Elite Member";
 
-  saveStateToLocalStorage();
-  syncProfileUI();
-  closeAuthModal();
-  toggleAppVisibility();
-  showToast("Demo profile loaded. Enjoy your preview! ⚡", "lime");
+  // For the trial we work out how many whole days are left.
+  if (user.trialEndsAt) {
+    const msLeft = new Date(user.trialEndsAt) - new Date();
+    const daysLeft = Math.ceil(msLeft / (1000 * 60 * 60 * 24)); // ms -> days
+
+    if (daysLeft > 0) return "Free Trial - " + daysLeft + " days left";
+    return "Free Trial ended";
+  }
+  return "Free Trial";
 }
 
-function logoutUser(event) {
+// ----------------------------------------------
+// LOG OUT
+// ----------------------------------------------
+async function logoutUser(event) {
   if (event) {
-    event.stopPropagation();
+    event.stopPropagation();  // stop the click also opening the profile tab
     event.preventDefault();
   }
 
+  // Do not silently bin a workout the user is in the middle of.
   if (state.activeWorkout && state.activeWorkout.isActive) {
     if (!confirm("A workout session is currently active. Logging out will discard this session. Proceed?")) {
       return;
@@ -1968,16 +2083,706 @@ function logoutUser(event) {
     cancelWorkoutSilent();
   }
 
-  state.auth.isLoggedIn = false;
-  state.auth.userEmail = null;
+  // Tell the server (mostly so the step is visible during a demo) but do
+  // not let a network problem stop the user from logging out locally.
+  try {
+    await fetch("/api/logout", { method: "POST" });
+  } catch (err) {
+    console.warn("Logout request did not reach the server.", err);
+  }
 
-  saveStateToLocalStorage();
-  toggleAppVisibility();
-  showToast("Successfully logged out.", "cyan");
+  // The real logout: destroy the token. Without it the guard above will
+  // refuse to let anyone back into this page.
+  redirectToLogin();
 }
 
-function playLandingDemoVideo() {
-  // Simulates opening a demo video by showing the bench press modal demonstration
-  openExerciseDetailsModal("bench-press");
-  showToast("Playing FitTrack workspace demo...", "cyan");
+// ==============================================
+// CATEGORY PHOTOGRAPHS
+// ==============================================
+// One real photograph per video-library category, used for the banner
+// across the top of that page. Every file lives inside this project in
+// assets/exercises/, so nothing depends on an outside website.
+const CATEGORY_PHOTOS = {
+  All:       "assets/exercises/barbell.jpg",
+  Strength:  "assets/exercises/plates.jpg",
+  Chest:     "assets/exercises/chest.jpg",
+  Back:      "assets/exercises/back.jpg",
+  Shoulders: "assets/exercises/shoulders.jpg",
+  Arms:      "assets/exercises/arms.jpg",
+  Legs:      "assets/exercises/legs.jpg",
+  Core:      "assets/exercises/core.jpg",
+  Cardio:    "assets/exercises/cardio.jpg",
+  Saved:     "assets/exercises/dumbbells.jpg"
+};
+
+// ==============================================
+// WORKOUT OF THE DAY
+// ==============================================
+// One routine is featured each day. We do NOT pick it at random, because
+// a random pick would change every time the dashboard is redrawn. Instead
+// we work out which day of the year it is and take the remainder when
+// divided by the number of programs. That gives a number that is fixed
+// for the whole of today but different tomorrow.
+function getWorkoutOfTheDay() {
+  const now = new Date();
+  const startOfYear = new Date(now.getFullYear(), 0, 0);
+
+  // Difference in milliseconds, converted into whole days.
+  const dayOfYear = Math.floor((now - startOfYear) / (1000 * 60 * 60 * 24));
+
+  const index = dayOfYear % READY_PROGRAMS.length;
+  return READY_PROGRAMS[index];
+}
+
+// A photograph for each of the four ready-made programs.
+const PROGRAM_PHOTOS = {
+  "fullbody-beginner": "assets/exercises/bodyweight.jpg",
+  "push-pull-legs": "assets/exercises/plates.jpg",
+  "fat-loss": "assets/exercises/hiit.jpg",
+  "muscle-gain": "assets/exercises/dumbbells.jpg"
+};
+
+function renderWorkoutOfTheDay() {
+  const program = getWorkoutOfTheDay();
+
+  document.getElementById("wod-title").textContent = program.name;
+  document.getElementById("wod-desc").textContent = program.description;
+
+  const art = document.getElementById("wod-photo");
+  art.src = PROGRAM_PHOTOS[program.id] || "assets/exercises/barbell.jpg";
+  art.alt = program.name;
+
+  // Three small facts about the routine.
+  document.getElementById("wod-meta").innerHTML =
+    '<span class="wod-tag"><i data-lucide="bar-chart-2"></i> ' + program.difficulty + '</span>' +
+    '<span class="wod-tag"><i data-lucide="calendar"></i> ' + program.days + ' days / week</span>' +
+    '<span class="wod-tag"><i data-lucide="dumbbell"></i> ' + program.exercises.length + ' exercises</span>';
+
+  // Wire the button up to whichever program is showing right now.
+  document.getElementById("wod-start-btn").onclick = function () {
+    startProgramWorkout(program.id);
+  };
+
+  lucide.createIcons();
+}
+
+// ==============================================
+// ACHIEVEMENT BADGES
+// ==============================================
+// Every badge carries a "test" function. That function is given no
+// arguments and answers true or false: has this been earned yet?
+// Keeping each rule next to its badge means adding a new achievement is
+// one entry in this list and nothing else.
+const ACHIEVEMENTS = [
+  { id: "first-workout", icon: "footprints", name: "First Steps",
+    hint: "Finish your very first workout",
+    test: function () { return state.workouts.length >= 1; } },
+
+  { id: "five-workouts", icon: "flame", name: "Getting Serious",
+    hint: "Finish 5 workouts",
+    test: function () { return state.workouts.length >= 5; } },
+
+  { id: "twenty-workouts", icon: "trophy", name: "Twenty Club",
+    hint: "Finish 20 workouts",
+    test: function () { return state.workouts.length >= 20; } },
+
+  { id: "streak-3", icon: "zap", name: "Three in a Row",
+    hint: "Reach a 3 day streak",
+    test: function () { return calculateStreak() >= 3; } },
+
+  { id: "streak-7", icon: "calendar-check", name: "Full Week",
+    hint: "Reach a 7 day streak",
+    test: function () { return calculateStreak() >= 7; } },
+
+  { id: "hydrated", icon: "droplet", name: "Well Watered",
+    hint: "Hit your daily water target",
+    test: function () {
+      const today = state.nutrition[getTodayDateString()];
+      return Boolean(today) && today.water >= state.profile.waterTarget;
+    } },
+
+  { id: "weight-logger", icon: "trending-up", name: "Tracking Everything",
+    hint: "Record 5 bodyweight entries",
+    // Only entries the user typed in count. The app seeds some example
+    // history so the chart is not empty on day one, and those rows carry
+    // seeded: true so they are filtered out here.
+    test: function () {
+      return state.weightLogs.filter(function (w) { return !w.seeded; }).length >= 5;
+    } },
+
+  { id: "volume-5000", icon: "layers", name: "Five Tonne Club",
+    hint: "Lift 5,000 kg in one session",
+    test: function () {
+      return state.workouts.some(function (w) { return (w.totalVolume || 0) >= 5000; });
+    } }
+];
+
+function renderAchievements() {
+  const row = document.getElementById("badge-row");
+  if (!row) return;
+
+  row.innerHTML = "";
+  let unlockedCount = 0;
+
+  ACHIEVEMENTS.forEach(function (badge) {
+    // Run the badge's own rule to see whether it has been earned.
+    const earned = badge.test();
+    if (earned) unlockedCount++;
+
+    // Announce a badge the first time it is earned, then remember it so
+    // the message is not repeated on every single visit.
+    if (earned && !state.unlockedBadges.includes(badge.id)) {
+      state.unlockedBadges.push(badge.id);
+      saveStateToLocalStorage();
+      showToast("Achievement unlocked: " + badge.name + "!", "tan");
+    }
+
+    const el = document.createElement("div");
+    el.className = "badge" + (earned ? " is-earned" : "");
+    // title="..." makes the browser show this text when you hover.
+    el.title = earned ? "Unlocked: " + badge.name : "Locked - " + badge.hint;
+    el.innerHTML =
+      '<div class="badge-medal"><i data-lucide="' + (earned ? badge.icon : "lock") + '"></i></div>' +
+      '<span class="badge-name">' + badge.name + '</span>' +
+      '<span class="badge-hint">' + badge.hint + '</span>';
+    row.appendChild(el);
+  });
+
+  document.getElementById("badge-progress-text").textContent =
+    unlockedCount + " of " + ACHIEVEMENTS.length + " unlocked";
+
+  lucide.createIcons();
+}
+
+// ==============================================
+// DARK / LIGHT THEME
+// ==============================================
+// The whole colour scheme comes from CSS variables. dashboard.css holds
+// a second set of those variables inside a rule that only applies when
+// the <html> element carries data-theme="light". Switching theme is
+// therefore just setting that one attribute - no other code changes.
+function applyTheme(theme) {
+  document.documentElement.setAttribute("data-theme", theme);
+
+  // Show the icon for the theme you would switch TO, which is the usual
+  // convention: a sun is offered while you are in the dark theme.
+  const icon = document.getElementById("theme-toggle-icon");
+  if (icon) {
+    icon.setAttribute("data-lucide", theme === "dark" ? "sun" : "moon");
+    lucide.createIcons();
+  }
+}
+
+function toggleTheme() {
+  state.theme = state.theme === "dark" ? "light" : "dark";
+  saveStateToLocalStorage();
+  applyTheme(state.theme);
+  showToast("Switched to the " + state.theme + " theme.", "chalk");
+}
+
+// ==============================================
+// EXPORT EVERYTHING TO CSV
+// ==============================================
+// CSV means "comma separated values" - a plain text table that Excel,
+// Google Sheets and LibreOffice can all open.
+//
+// The one rule that catches people out: if a value itself contains a
+// comma, a quote mark or a line break, the whole value must be wrapped
+// in double quotes, and any double quote inside it must be doubled up.
+// escapeCsv() below does exactly that.
+function escapeCsv(value) {
+  const text = String(value === undefined || value === null ? "" : value);
+
+  if (/[",\n]/.test(text)) {
+    return '"' + text.replace(/"/g, '""') + '"';
+  }
+  return text;
+}
+
+// Turn an array of rows (each row itself an array) into one CSV string.
+function rowsToCsv(rows) {
+  return rows
+    .map(function (row) { return row.map(escapeCsv).join(","); })
+    .join("\n");
+}
+
+function exportDataToCsv() {
+  const rows = [];
+
+  // One file holding three separate tables, each with its own heading
+  // row and a blank line between them so they stay readable.
+  rows.push(["FitTrack data export", "Generated", new Date().toLocaleString()]);
+  rows.push([]);
+
+  // --- Table 1: completed workouts ---
+  rows.push(["WORKOUTS"]);
+  rows.push(["Date", "Workout name", "Program", "Duration (min)", "Exercises", "Total sets", "Total volume (kg)"]);
+
+  state.workouts.forEach(function (w) {
+    rows.push([
+      w.dateStr || "",
+      w.name || "",
+      w.programName || "-",
+      Math.round((w.durationSeconds || 0) / 60),
+      (w.exercises || []).length,
+      w.totalSets || 0,
+      w.totalVolume || 0
+    ]);
+  });
+  rows.push([]);
+
+  // --- Table 2: bodyweight log ---
+  rows.push(["BODYWEIGHT LOG"]);
+  rows.push(["Date", "Weight (kg)"]);
+  state.weightLogs.forEach(function (entry) {
+    rows.push([entry.date, entry.weight]);
+  });
+  rows.push([]);
+
+  // --- Table 3: nutrition, one row per day ---
+  rows.push(["NUTRITION BY DAY"]);
+  rows.push(["Date", "Calories", "Protein (g)", "Carbs (g)", "Fats (g)", "Water (ml)", "Items logged"]);
+
+  // Object.keys turns { "2026-07-31": {...} } into [ "2026-07-31" ],
+  // and .sort() puts the days in order because the dates are written
+  // year-month-day, which sorts correctly as plain text.
+  Object.keys(state.nutrition).sort().forEach(function (date) {
+    const day = state.nutrition[date];
+    rows.push([
+      date,
+      Math.round(day.calories || 0),
+      Math.round(day.protein || 0),
+      Math.round(day.carbs || 0),
+      Math.round(day.fats || 0),
+      day.water || 0,
+      (day.foods || []).length
+    ]);
+  });
+
+  // --- Turn that text into a file the browser downloads ---
+  // A Blob is a lump of data held in memory. URL.createObjectURL gives
+  // us a temporary web address pointing at it, and we then click a
+  // hidden link to that address on the user's behalf.
+  //
+  // The "﻿" at the front is a byte order mark. Without it, Excel on
+  // Windows opens the file in the wrong character set and any accented
+  // letters come out as gibberish.
+  const csvText = "﻿" + rowsToCsv(rows);
+  const blob = new Blob([csvText], { type: "text/csv;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = "fittrack-export-" + getTodayDateString() + ".csv";
+  document.body.appendChild(link);
+  link.click();
+
+  // Tidy up: remove the link again and release the memory the Blob used.
+  document.body.removeChild(link);
+  URL.revokeObjectURL(url);
+
+  showToast("Your data has been downloaded as a CSV file.", "cream");
+}
+
+// ==============================================
+// VIDEO LIBRARY CATEGORY BANNER
+// ==============================================
+// Wording for the banner across the top of the video library. The key
+// matches the data-category attribute on each tab in dashboard.html.
+const CATEGORY_BANNERS = {
+  All:       { eyebrow: "All categories", title: "Every exercise, demonstrated", sub: "25 HD loops covering 7 muscle groups. Tap any card to watch the full demonstration with form notes." },
+  Strength:  { eyebrow: "Strength training", title: "Build the base", sub: "Compound and isolation lifts across every major muscle group." },
+  Chest:     { eyebrow: "Chest", title: "Press, fly, repeat", sub: "Pressing patterns for the pectorals, front delts and triceps." },
+  Back:      { eyebrow: "Back", title: "Pull your weight", sub: "Rows and pulldowns for a thicker, stronger back." },
+  Shoulders: { eyebrow: "Shoulders", title: "Caps and posture", sub: "Overhead work and raises that keep the shoulders healthy." },
+  Arms:      { eyebrow: "Arms", title: "Curls and extensions", sub: "Direct biceps and triceps work to finish a session." },
+  Legs:      { eyebrow: "Legs", title: "Never skip it", sub: "Squats, hinges and machine work for the whole lower body." },
+  Core:      { eyebrow: "Core and abs", title: "Brace everything", sub: "Anti-rotation and stability work that carries over to every lift." },
+  Cardio:    { eyebrow: "Cardio", title: "Keep the engine running", sub: "Conditioning options from steady state to short intervals." },
+  Saved:     { eyebrow: "Your collection", title: "Saved for later", sub: "Everything you bookmarked, gathered in one place." }
+};
+
+function updateCategoryBanner(category) {
+  const info = CATEGORY_BANNERS[category] || CATEGORY_BANNERS.All;
+
+  document.getElementById("banner-eyebrow").textContent = info.eyebrow;
+  document.getElementById("banner-title").textContent = info.title;
+  document.getElementById("banner-sub").textContent = info.sub;
+
+  // Swap in the photograph that belongs to this category.
+  document.getElementById("banner-art").src = CATEGORY_PHOTOS[category] || CATEGORY_PHOTOS.All;
+}
+
+// ==============================================
+// QUICK ACTIONS
+// ==============================================
+// The four buttons at the top of the dashboard. Each one does a job you
+// would otherwise have to change tab for, then redraws the dashboard so
+// the widgets underneath update straight away.
+
+// --- Drink 250 ml of water -------------------------------------------
+function quickAddWater() {
+  const today = getTodayDateString();
+
+  // Make sure today's nutrition record exists before adding to it.
+  if (!state.nutrition[today]) {
+    state.nutrition[today] = { calories: 0, protein: 0, carbs: 0, fats: 0, water: 0, foods: [] };
+  }
+
+  state.nutrition[today].water += 250;
+
+  // Do not let the total run away past the daily target.
+  const target = state.profile.waterTarget || 2000;
+  if (state.nutrition[today].water > target) {
+    state.nutrition[today].water = target;
+    showToast("Daily water target reached!", "chalk");
+  } else {
+    showToast("+250 ml logged.", "chalk");
+  }
+
+  saveStateToLocalStorage();
+  renderDashboardView();   // redraw so the hydration widget moves immediately
+}
+
+// --- Log today's bodyweight -------------------------------------------
+function openQuickWeigh() {
+  const panel = document.getElementById("quick-weigh");
+  panel.hidden = false;
+
+  const input = document.getElementById("quick-weight-input");
+  input.value = state.profile.weight;   // start from the last known weight
+  input.focus();
+  input.select();
+  document.getElementById("quick-weigh-error").textContent = "";
+}
+
+function closeQuickWeigh() {
+  document.getElementById("quick-weigh").hidden = true;
+}
+
+function saveQuickWeigh() {
+  const input = document.getElementById("quick-weight-input");
+  const errorEl = document.getElementById("quick-weigh-error");
+
+  // parseFloat turns the typed text into a number. It gives NaN
+  // ("not a number") if the text was not a number at all.
+  const value = parseFloat(input.value);
+
+  if (isNaN(value) || value < 20 || value > 400) {
+    errorEl.textContent = "Enter a weight between 20 and 400 kg.";
+    return;
+  }
+
+  const today = getTodayDateString();
+
+  // Only one entry per day. filter() keeps every row that is NOT today,
+  // and then we add the new one - so even if older data somehow contains
+  // several rows for today, they are all replaced by this single entry.
+  state.weightLogs = state.weightLogs.filter(w => w.date !== today);
+  state.weightLogs.push({ date: today, weight: value });
+
+  // Keep the profile in step, since the BMI and targets read from it.
+  state.profile.weight = value;
+
+  saveStateToLocalStorage();
+  closeQuickWeigh();
+  showToast("Weight logged: " + value + " kg", "cream");
+  renderDashboardView();
+}
+
+// Update the small grey text under each quick-action button.
+function renderQuickActions() {
+  const today = getTodayDateString();
+  const log = state.nutrition[today] || { water: 0, calories: 0 };
+  const target = state.profile.waterTarget || 2000;
+
+  document.getElementById("quick-water-sub").textContent =
+    log.water + " / " + target + " ml";
+
+  // Did the user already weigh in today?
+  const todayWeight = state.weightLogs.find(w => w.date === today && !w.seeded);
+  document.getElementById("quick-weight-sub").textContent =
+    todayWeight ? "Logged " + todayWeight.weight + " kg" : "Not logged yet";
+
+  document.getElementById("quick-cal-sub").textContent =
+    Math.round(log.calories) + " kcal today";
+}
+
+// ==============================================
+// LAST 7 DAYS STRIP
+// ==============================================
+// Seven clickable blocks, oldest on the left. A block is "active" if a
+// workout was finished that day.
+
+// Which day is currently selected, as a YYYY-MM-DD string.
+let selectedStripDay = null;
+
+// Turn a Date into the same YYYY-MM-DD text the rest of the app uses.
+function toDateString(dateObject) {
+  return dateObject.toISOString().split("T")[0];
+}
+
+function renderWeekStrip() {
+  const strip = document.getElementById("week-strip");
+  if (!strip) return;
+
+  strip.innerHTML = "";
+  const today = new Date();
+
+  // i counts backwards: 6 days ago first, today last.
+  for (let i = 6; i >= 0; i--) {
+    const day = new Date();
+    day.setDate(today.getDate() - i);
+    const dayStr = toDateString(day);
+
+    const workouts = state.workouts.filter(w => w.dateStr === dayStr);
+    const trained = workouts.length > 0;
+
+    const block = document.createElement("button");
+    block.type = "button";
+    block.className = "day-block" +
+      (trained ? " is-active" : "") +
+      (i === 0 ? " is-today" : "") +
+      (dayStr === selectedStripDay ? " is-selected" : "");
+
+    // toLocaleDateString with { weekday: "short" } gives "Mon", "Tue"...
+    block.innerHTML =
+      '<span class="day-name">' + day.toLocaleDateString(undefined, { weekday: "short" }) + "</span>" +
+      '<span class="day-num">' + day.getDate() + "</span>" +
+      '<span class="day-dot"></span>';
+
+    block.onclick = function () { selectStripDay(dayStr); };
+    strip.appendChild(block);
+  }
+
+  // Show the details for whichever day is selected (today by default).
+  showStripDay(selectedStripDay || toDateString(today));
+}
+
+function selectStripDay(dayStr) {
+  selectedStripDay = dayStr;
+  renderWeekStrip();     // redraw so the highlight moves
+}
+
+function showStripDay(dayStr) {
+  const box = document.getElementById("week-detail");
+  if (!box) return;
+
+  const workouts = state.workouts.filter(w => w.dateStr === dayStr);
+  const nutrition = state.nutrition[dayStr];
+
+  // Turn "2026-07-31" into something friendlier like "Fri 31 Jul".
+  const pretty = new Date(dayStr + "T00:00:00")
+    .toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
+
+  if (workouts.length === 0 && !nutrition) {
+    box.innerHTML = "<strong>" + pretty + "</strong> &mdash; nothing logged on this day.";
+    return;
+  }
+
+  let html = "<strong>" + pretty + "</strong>";
+
+  if (workouts.length > 0) {
+    // reduce() adds up one field across the whole list.
+    const volume = workouts.reduce((sum, w) => sum + (w.totalVolume || 0), 0);
+    const sets = workouts.reduce((sum, w) => sum + (w.totalSets || 0), 0);
+    const minutes = Math.round(workouts.reduce((sum, w) => sum + (w.durationSeconds || 0), 0) / 60);
+
+    html += '<span class="week-detail-line">' +
+      workouts.map(w => w.name).join(", ") +
+      " &middot; " + sets + " sets &middot; " + volume.toLocaleString() + " kg &middot; " + minutes + " min</span>";
+  } else {
+    html += '<span class="week-detail-line">Rest day &mdash; no workout logged.</span>';
+  }
+
+  if (nutrition) {
+    html += '<span class="week-detail-line">' +
+      Math.round(nutrition.calories) + " kcal &middot; " +
+      (nutrition.water || 0) + " ml water</span>";
+  }
+
+  box.innerHTML = html;
+}
+
+// ==============================================
+// WEEKLY REPORT CARD
+// ==============================================
+// Four measurements are each scored out of 100, then averaged into a
+// grade. Everything here comes from the user's own logged data.
+function renderReportCard() {
+  const rowsBox = document.getElementById("report-rows");
+  if (!rowsBox) return;
+
+  // --- Work out the start of this week (Monday) ---
+  const today = new Date();
+  const dayOfWeek = today.getDay();            // 0 = Sunday, 1 = Monday...
+  const monday = new Date();
+  monday.setDate(today.getDate() - (dayOfWeek === 0 ? 6 : dayOfWeek - 1));
+  monday.setHours(0, 0, 0, 0);
+
+  const weekWorkouts = state.workouts.filter(w => new Date(w.dateStr) >= monday);
+
+  // --- Measurement 1: how many sessions, out of a target of 4 ---
+  const sessions = weekWorkouts.length;
+  const sessionScore = Math.min((sessions / 4) * 100, 100);
+
+  // --- Measurement 2: total volume lifted, out of a target of 15,000 kg ---
+  const volume = weekWorkouts.reduce((sum, w) => sum + (w.totalVolume || 0), 0);
+  const volumeScore = Math.min((volume / 15000) * 100, 100);
+
+  // --- Measurement 3: average water, as a share of the daily target ---
+  let waterTotal = 0;
+  let daysCounted = 0;
+  for (let i = 0; i < 7; i++) {
+    const d = new Date();
+    d.setDate(today.getDate() - i);
+    if (d < monday) break;
+    const log = state.nutrition[toDateString(d)];
+    if (log) { waterTotal += log.water || 0; daysCounted++; }
+  }
+  const waterTarget = state.profile.waterTarget || 2000;
+  const waterAvg = daysCounted > 0 ? waterTotal / daysCounted : 0;
+  const waterScore = Math.min((waterAvg / waterTarget) * 100, 100);
+
+  // --- Measurement 4: the current streak, out of a target of 5 days ---
+  const streak = calculateStreak();
+  const streakScore = Math.min((streak / 5) * 100, 100);
+
+  // --- Average the four into one number, then turn it into a letter ---
+  const overall = Math.round((sessionScore + volumeScore + waterScore + streakScore) / 4);
+
+  let grade = "D", headline = "Slow week", sub = "Every week starts somewhere.";
+  if (overall >= 90) { grade = "A+"; headline = "Outstanding week"; sub = "You hit nearly everything. Keep this rhythm."; }
+  else if (overall >= 75) { grade = "A"; headline = "Strong week"; sub = "Consistent training and good habits."; }
+  else if (overall >= 60) { grade = "B"; headline = "Solid week"; sub = "Good work. One more session would push this up."; }
+  else if (overall >= 40) { grade = "C"; headline = "Getting there"; sub = "The base is forming. Aim for one extra session."; }
+
+  if (sessions === 0 && waterAvg === 0) {
+    grade = "-"; headline = "No data yet"; sub = "Log a workout to get your first grade.";
+  }
+
+  document.getElementById("report-grade").textContent = grade;
+  document.getElementById("report-headline").textContent = headline;
+  document.getElementById("report-sub").textContent = sub;
+
+  // --- Draw one bar per measurement ---
+  const rows = [
+    { label: "Sessions", value: sessions + " / 4", score: sessionScore },
+    { label: "Volume lifted", value: Math.round(volume).toLocaleString() + " kg", score: volumeScore },
+    { label: "Water (daily avg)", value: Math.round(waterAvg) + " ml", score: waterScore },
+    { label: "Current streak", value: streak + " days", score: streakScore }
+  ];
+
+  rowsBox.innerHTML = rows.map(row =>
+    '<div class="report-row">' +
+      '<div class="report-row-head">' +
+        '<span>' + row.label + "</span>" +
+        "<strong>" + row.value + "</strong>" +
+      "</div>" +
+      '<div class="report-bar"><span style="width:' + Math.round(row.score) + '%"></span></div>' +
+    "</div>"
+  ).join("");
+}
+
+// ==============================================
+// PERSONAL RECORDS
+// ==============================================
+// Reads every completed set out of every saved workout and keeps the
+// heaviest one for each exercise.
+function renderPersonalRecords() {
+  const box = document.getElementById("pr-list");
+  if (!box) return;
+
+  const best = {};   // { exerciseName: { weight, reps, date } }
+
+  state.workouts.forEach(workout => {
+    (workout.exercises || []).forEach(exercise => {
+      (exercise.sets || []).forEach(set => {
+        // Only sets the user actually ticked off count as records.
+        if (!set.completed) return;
+
+        const weight = parseFloat(set.weight) || 0;
+        if (weight <= 0) return;
+
+        const current = best[exercise.name];
+        if (!current || weight > current.weight) {
+          best[exercise.name] = {
+            weight: weight,
+            reps: parseInt(set.reps) || 0,
+            date: workout.dateStr
+          };
+        }
+      });
+    });
+  });
+
+  // Object.entries turns { "Squat": {...} } into [ ["Squat", {...}] ],
+  // which we can then sort by weight, heaviest first.
+  const records = Object.entries(best)
+    .sort((a, b) => b[1].weight - a[1].weight)
+    .slice(0, 6);   // show the top six only
+
+  if (records.length === 0) {
+    box.innerHTML = '<p class="empty-note">No records yet. Finish a workout with some ' +
+      'completed sets and your best lifts will appear here automatically.</p>';
+    return;
+  }
+
+  box.innerHTML = records.map(entry => {
+    const name = entry[0];
+    const record = entry[1];
+    return '<div class="pr-row">' +
+        '<span class="pr-name">' + name + "</span>" +
+        '<span class="pr-value">' + record.weight + " kg &times; " + record.reps + "</span>" +
+      "</div>";
+  }).join("");
+}
+
+// ==============================================
+// LEADERBOARD
+// ==============================================
+// Eight invented members with fixed scores, plus the real user. Their
+// numbers never change, so your own position moves purely because of
+// the workouts you log. It is a demonstration, and the interface says so.
+const DEMO_MEMBERS = [
+  { name: "Priya N.", workouts: 18 },
+  { name: "Arjun D.", workouts: 15 },
+  { name: "Rohit M.", workouts: 12 },
+  { name: "Sana K.", workouts: 10 },
+  { name: "Vikram S.", workouts: 8 },
+  { name: "Meera J.", workouts: 6 },
+  { name: "Kabir A.", workouts: 4 },
+  { name: "Ishaan P.", workouts: 2 }
+];
+
+function renderLeaderboard() {
+  const box = document.getElementById("leaderboard");
+  if (!box) return;
+
+  // Count the user's workouts in the current calendar month.
+  const now = new Date();
+  const myCount = state.workouts.filter(w => {
+    const d = new Date(w.dateStr);
+    return d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear();
+  }).length;
+
+  const myName = currentUser ? currentUser.name.split(" ")[0] + " (you)" : "You";
+
+  // Build one combined list, then sort it by workout count, highest first.
+  const everyone = DEMO_MEMBERS.map(m => ({ name: m.name, workouts: m.workouts, isMe: false }));
+  everyone.push({ name: myName, workouts: myCount, isMe: true });
+  everyone.sort((a, b) => b.workouts - a.workouts);
+
+  box.innerHTML = everyone.map((member, index) => {
+    const rank = index + 1;
+    // The first letter of the name becomes the round avatar.
+    const initial = member.name.charAt(0).toUpperCase();
+
+    return '<div class="lb-row' + (member.isMe ? " is-me" : "") + '">' +
+        '<span class="lb-rank">' + rank + "</span>" +
+        '<span class="lb-avatar">' + initial + "</span>" +
+        '<span class="lb-name">' + member.name + "</span>" +
+        '<span class="lb-score">' + member.workouts + "</span>" +
+      "</div>";
+  }).join("");
 }

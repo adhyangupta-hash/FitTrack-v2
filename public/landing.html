@@ -1,0 +1,492 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>FitTrack &mdash; Train Smarter. Track Everything.</title>
+  <meta name="description" content="FitTrack is an all-in-one fitness workspace: log workouts, learn 25+ exercises through HD video, track macros and water, and watch your progress compound.">
+  <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+  <link rel="stylesheet" href="css/landing.css">
+</head>
+<body>
+
+  <!-- Thin cream bar across the very top that fills up as you scroll -->
+  <div class="scroll-progress" id="scroll-progress"></div>
+
+  <!-- ==================================================================
+       NAVBAR
+       Starts see-through over the hero video, then landing.js adds the
+       .is-solid class once you scroll past 60px and it turns into a
+       frosted glass bar.
+       ================================================================== -->
+  <header class="nav" id="nav">
+    <div class="nav-inner">
+      <a href="landing.html" class="nav-brand">
+        <img src="assets/favicon.svg" alt="" width="34" height="34">
+        <span>FitTrack</span>
+      </a>
+
+      <nav class="nav-links" id="nav-links">
+        <a href="#features">Features</a>
+        <a href="#how">How it works</a>
+        <a href="#reviews">Reviews</a>
+        <a href="#pricing">Pricing</a>
+      </nav>
+
+      <div class="nav-actions">
+        <a href="auth.html" class="btn btn-ghost">Log In</a>
+        <a href="auth.html?plan=trial" class="btn btn-primary btn-sm">Start Free</a>
+      </div>
+
+      <!-- Hamburger for phones -->
+      <button class="nav-burger" id="nav-burger" aria-label="Open menu" aria-expanded="false">
+        <span></span><span></span><span></span>
+      </button>
+    </div>
+  </header>
+
+  <!-- ==================================================================
+       HERO
+       Three stacked layers:
+         1. a CSS gradient painted on .hero itself (always visible)
+         2. a muted looping gym video on top of it
+         3. a dark gradient scrim so the white text stays readable
+       If the video ever fails to load, layer 1 still looks intentional,
+       so the page can never look broken.
+       ================================================================== -->
+  <section class="hero" id="hero">
+    <video class="hero-video" id="hero-video" autoplay muted loop playsinline preload="auto" aria-hidden="true">
+      <source src="https://videos.pexels.com/video-files/3125907/3125907-hd_1280_720_25fps.mp4" type="video/mp4">
+    </video>
+    <div class="hero-scrim"></div>
+
+    <!-- data-parallax is read by landing.js, which nudges this block
+         slightly as you scroll to create depth -->
+    <div class="hero-content" data-parallax>
+      <span class="hero-eyebrow">
+        <span class="hero-dot"></span> Built for people who actually show up
+      </span>
+
+      <h1 class="hero-title">
+        Train smarter.<br>
+        <span class="text-accent">Track everything.</span>
+      </h1>
+
+      <p class="hero-sub">
+        One workspace for your workouts, your food, your water and your
+        progress charts. Log a set in two taps, then watch the numbers
+        compound week after week.
+      </p>
+
+      <div class="hero-ctas">
+        <a href="auth.html?plan=trial" class="btn btn-primary btn-lg">Start Free Trial</a>
+        <a href="#features" class="btn btn-outline btn-lg" data-scroll>See Features</a>
+      </div>
+
+      <p class="hero-note">Free 7-day trial &middot; No card needed &middot; Your data stays on your device</p>
+    </div>
+
+    <a href="#stats" class="hero-scroll-hint" data-scroll aria-label="Scroll down">
+      <span></span>
+    </a>
+  </section>
+
+  <!-- ==================================================================
+       STAT COUNTERS
+       Each number starts at 0. landing.js counts it up to data-count
+       the first time the row scrolls into view.
+       ================================================================== -->
+  <section class="stats" id="stats">
+    <div class="wrap stats-grid reveal">
+      <div class="stat">
+        <span class="stat-num" data-count="25" data-suffix="+">0</span>
+        <span class="stat-label">Exercises</span>
+      </div>
+      <div class="stat">
+        <span class="stat-num" data-count="7">0</span>
+        <span class="stat-label">Muscle Groups</span>
+      </div>
+      <div class="stat">
+        <span class="stat-num" data-count="4">0</span>
+        <span class="stat-label">Programs</span>
+      </div>
+      <div class="stat">
+        <span class="stat-num" data-count="100" data-suffix="%">0</span>
+        <span class="stat-label">Free</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================================================================
+       MARQUEE - a strip of category chips sliding sideways forever.
+       The list is written out twice so that when the first copy has
+       scrolled away the second copy is exactly in its place, which makes
+       the loop look seamless.
+       ================================================================== -->
+  <div class="marquee" aria-hidden="true">
+    <div class="marquee-track">
+      <span class="chip">Chest</span><span class="chip">Back</span><span class="chip">Shoulders</span>
+      <span class="chip">Arms</span><span class="chip">Legs</span><span class="chip">Core</span>
+      <span class="chip">Cardio</span><span class="chip">Push Pull Legs</span><span class="chip">Hypertrophy</span>
+      <span class="chip">Fat Loss</span><span class="chip">Full Body</span><span class="chip">Mobility</span>
+      <!-- duplicate copy for the seamless loop -->
+      <span class="chip">Chest</span><span class="chip">Back</span><span class="chip">Shoulders</span>
+      <span class="chip">Arms</span><span class="chip">Legs</span><span class="chip">Core</span>
+      <span class="chip">Cardio</span><span class="chip">Push Pull Legs</span><span class="chip">Hypertrophy</span>
+      <span class="chip">Fat Loss</span><span class="chip">Full Body</span><span class="chip">Mobility</span>
+    </div>
+  </div>
+
+  <!-- ==================================================================
+       FEATURES - five alternating rows.
+       Adding the class .row-flip swaps the image to the other side.
+       ================================================================== -->
+  <section class="section" id="features">
+    <div class="wrap">
+      <header class="section-head reveal">
+        <span class="eyebrow">Everything in one place</span>
+        <h2 class="section-title">Five tools that actually get used</h2>
+        <p class="section-sub">No half-finished tabs. Every screen below is a real part of the app.</p>
+      </header>
+
+      <!-- 1 -->
+      <div class="feature-row reveal">
+        <div class="feature-text">
+          <span class="feature-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+              <path d="M6.5 6.5 17.5 17.5M6.5 17.5 17.5 6.5"/><circle cx="12" cy="12" r="9"/>
+            </svg>
+          </span>
+          <h3>Workout Logger</h3>
+          <p>
+            Start a session, add exercises, and tick sets off as you go. A live
+            stopwatch runs in the background and a rest timer counts you down
+            between sets, so your phone does the admin while you lift.
+          </p>
+          <ul class="feature-list">
+            <li>Live session stopwatch</li>
+            <li>Rest timer with an audible alert</li>
+            <li>Automatic volume, set and rep totals</li>
+          </ul>
+        </div>
+        <div class="feature-media">
+          <div class="tilt-card"><img src="assets/feature-logger.svg" alt="The FitTrack workout logger with sets, reps and a running timer" loading="lazy"></div>
+        </div>
+      </div>
+
+      <!-- 2 -->
+      <div class="feature-row row-flip reveal">
+        <div class="feature-text">
+          <span class="feature-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M4 4h7a2 2 0 0 1 2 2v14a2 2 0 0 0-2-2H4z"/><path d="M20 4h-7a2 2 0 0 0-2 2v14a2 2 0 0 1 2-2h7z"/>
+            </svg>
+          </span>
+          <h3>Exercise Library</h3>
+          <p>
+            Twenty-five exercises across seven muscle groups, each with a looping
+            HD demonstration, the mistakes people usually make, and the safety
+            points that matter before you add weight.
+          </p>
+          <ul class="feature-list">
+            <li>Filter by muscle group or equipment</li>
+            <li>Common-mistakes and safety notes</li>
+            <li>Add straight into your active session</li>
+          </ul>
+        </div>
+        <div class="feature-media">
+          <div class="tilt-card"><img src="assets/feature-library.svg" alt="The FitTrack exercise library grid with search and filters" loading="lazy"></div>
+        </div>
+      </div>
+
+      <!-- 3 -->
+      <div class="feature-row reveal">
+        <div class="feature-text">
+          <span class="feature-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M3 17l6-6 4 4 8-8"/><path d="M21 7h-5m5 0v5"/>
+            </svg>
+          </span>
+          <h3>Progress Analytics</h3>
+          <p>
+            Bodyweight plotted over time, training volume per session, live BMI,
+            and a streak counter that quietly makes you not want to miss tomorrow.
+          </p>
+          <ul class="feature-list">
+            <li>Bodyweight trend chart</li>
+            <li>Volume lifted per session</li>
+            <li>BMI that updates with your profile</li>
+          </ul>
+        </div>
+        <div class="feature-media">
+          <div class="tilt-card"><img src="assets/feature-analytics.svg" alt="FitTrack analytics with a bodyweight chart and volume bars" loading="lazy"></div>
+        </div>
+      </div>
+
+      <!-- 4 -->
+      <div class="feature-row row-flip reveal">
+        <div class="feature-text">
+          <span class="feature-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 20c-4 0-7-3.2-7-7.5S8 4 12 4s7 4.2 7 8.5S16 20 12 20z"/><path d="M12 4V2"/>
+            </svg>
+          </span>
+          <h3>Nutrition &amp; Water</h3>
+          <p>
+            Log meals against a calorie ring, watch your protein, carbs and fats
+            fill up, and tap a cup every time you drink. Targets adjust to the
+            profile you set.
+          </p>
+          <ul class="feature-list">
+            <li>Calorie ring with macro breakdown</li>
+            <li>Meal log with per-item nutrition</li>
+            <li>Tap-to-fill water tracker</li>
+          </ul>
+        </div>
+        <div class="feature-media">
+          <div class="tilt-card"><img src="assets/feature-nutrition.svg" alt="FitTrack nutrition view with calorie ring, macros and water cups" loading="lazy"></div>
+        </div>
+      </div>
+
+      <!-- 5 -->
+      <div class="feature-row reveal">
+        <div class="feature-text">
+          <span class="feature-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 3l1.9 4.6L18.5 9.5l-4.6 1.9L12 16l-1.9-4.6L5.5 9.5l4.6-1.9z"/><path d="M18 16l.9 2.1L21 19l-2.1.9L18 22l-.9-2.1L15 19l2.1-.9z"/>
+            </svg>
+          </span>
+          <h3>AI Coach</h3>
+          <p>
+            Ask for a twenty-minute session, a recovery plan or a meal idea. The
+            coach reads the profile and logs you already have, then hands the
+            suggested circuit straight to your logger.
+          </p>
+          <ul class="feature-list">
+            <li>Knows your weight, goal and level</li>
+            <li>One-tap suggestion chips</li>
+            <li>Loads its answer into your workout</li>
+          </ul>
+        </div>
+        <div class="feature-media">
+          <div class="tilt-card"><img src="assets/feature-coach.svg" alt="The FitTrack AI coach suggesting a twenty minute circuit" loading="lazy"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================================================================
+       HOW IT WORKS - three steps joined by a line that draws itself in.
+       ================================================================== -->
+  <section class="section section-alt" id="how">
+    <div class="wrap">
+      <header class="section-head reveal">
+        <span class="eyebrow">Getting started</span>
+        <h2 class="section-title">Three steps, about a minute</h2>
+      </header>
+
+      <div class="steps reveal" id="steps">
+        <!-- The connecting line sits behind the circles. Its width animates
+             from 0% to 100% when this block scrolls into view. -->
+        <div class="steps-line"><span class="steps-line-fill" id="steps-line-fill"></span></div>
+
+        <div class="step">
+          <div class="step-num">1</div>
+          <h3>Create your account</h3>
+          <p>Name, email, password. Pick a plan if you want &mdash; the trial needs no card.</p>
+        </div>
+        <div class="step">
+          <div class="step-num">2</div>
+          <h3>Set your profile</h3>
+          <p>Height, weight, goal and activity level. Your calorie and water targets follow from these.</p>
+        </div>
+        <div class="step">
+          <div class="step-num">3</div>
+          <h3>Log your first session</h3>
+          <p>Hit Start Workout, add an exercise, tick a set. That is the whole loop.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================================================================
+       TESTIMONIALS - one card shown at a time, auto-rotating.
+       ================================================================== -->
+  <section class="section" id="reviews">
+    <div class="wrap">
+      <header class="section-head reveal">
+        <span class="eyebrow">What people say</span>
+        <h2 class="section-title">Built with real gym-goers</h2>
+      </header>
+
+      <div class="carousel reveal">
+        <div class="carousel-viewport">
+          <!-- landing.js shows exactly one .quote at a time -->
+          <figure class="quote is-active">
+            <div class="stars" aria-label="5 out of 5">&#9733;&#9733;&#9733;&#9733;&#9733;</div>
+            <blockquote>
+              I used to keep sets in my phone&rsquo;s notes app and lose them every
+              other week. Having the rest timer and the log in the same screen is
+              the bit that actually changed how consistent I am.
+            </blockquote>
+            <figcaption>
+              <span class="avatar" style="--a:#efe3cc">R</span>
+              <span><strong>Rohit Menon</strong><small>Lifting 2 years &middot; Push Pull Legs</small></span>
+            </figcaption>
+          </figure>
+
+          <figure class="quote">
+            <div class="stars" aria-label="5 out of 5">&#9733;&#9733;&#9733;&#9733;&#9733;</div>
+            <blockquote>
+              The exercise library is what sold me. Seeing the common mistakes
+              before I tried a movement saved my lower back more than once.
+              I send it to everyone who asks me how to start.
+            </blockquote>
+            <figcaption>
+              <span class="avatar" style="--a:#ffffff">P</span>
+              <span><strong>Priya Nair</strong><small>Started 4 months ago &middot; Full Body</small></span>
+            </figcaption>
+          </figure>
+
+          <figure class="quote">
+            <div class="stars" aria-label="5 out of 5">&#9733;&#9733;&#9733;&#9733;&#9733;</div>
+            <blockquote>
+              I track macros and lifts in one place now instead of three apps.
+              The weekly volume chart is oddly motivating &mdash; watching that bar
+              creep up is the whole game.
+            </blockquote>
+            <figcaption>
+              <span class="avatar" style="--a:#c9a87c">A</span>
+              <span><strong>Arjun Deshpande</strong><small>Cutting phase &middot; Hypertrophy</small></span>
+            </figcaption>
+          </figure>
+        </div>
+
+        <div class="carousel-dots" id="carousel-dots" role="tablist" aria-label="Choose a review">
+          <button class="dot is-active" aria-label="Review 1"></button>
+          <button class="dot" aria-label="Review 2"></button>
+          <button class="dot" aria-label="Review 3"></button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================================================================
+       PRICING
+       ================================================================== -->
+  <section class="section section-alt" id="pricing">
+    <div class="wrap">
+      <header class="section-head reveal">
+        <span class="eyebrow">Pricing</span>
+        <h2 class="section-title">Start free. Upgrade only if you want to.</h2>
+        <p class="section-sub">A school demonstration project &mdash; no payment is ever taken.</p>
+      </header>
+
+      <div class="price-grid reveal">
+        <div class="price-card">
+          <h3 class="price-name">Free Trial</h3>
+          <div class="price-amount">&#8377;0<small>/7 days</small></div>
+          <ul class="price-list">
+            <li>Full workout logger</li>
+            <li>All 25+ exercises</li>
+            <li>Progress charts</li>
+            <li>Nutrition &amp; water tracking</li>
+          </ul>
+          <a href="auth.html?plan=trial" class="btn btn-outline btn-block">Start Free Trial</a>
+        </div>
+
+        <div class="price-card is-featured">
+          <span class="price-badge">Most Popular</span>
+          <h3 class="price-name">Pro</h3>
+          <div class="price-amount">&#8377;299<small>/month</small></div>
+          <ul class="price-list">
+            <li>Everything in Free Trial</li>
+            <li>Custom program builder</li>
+            <li>AI coach conversations</li>
+            <li>Export your data to CSV</li>
+          </ul>
+          <a href="auth.html?plan=pro" class="btn btn-primary btn-block">Choose Pro</a>
+        </div>
+
+        <div class="price-card">
+          <h3 class="price-name">Elite</h3>
+          <div class="price-amount">&#8377;599<small>/month</small></div>
+          <ul class="price-list">
+            <li>Everything in Pro</li>
+            <li>Full HD video library</li>
+            <li>Achievement badge system</li>
+            <li>Priority support</li>
+          </ul>
+          <a href="auth.html?plan=elite" class="btn btn-outline btn-block">Choose Elite</a>
+        </div>
+      </div>
+
+      <p class="pricing-note reveal">
+        Demo only. No payment gateway is connected and no money changes hands.
+        Choosing a plan simply records its name against your account.
+      </p>
+    </div>
+  </section>
+
+  <!-- ==================================================================
+       CLOSING CALL TO ACTION
+       ================================================================== -->
+  <section class="cta">
+    <div class="wrap cta-inner reveal">
+      <h2>Your first set is the hard one.</h2>
+      <p>Everything after that is just showing up. FitTrack keeps the score.</p>
+      <a href="auth.html?plan=trial" class="btn btn-primary btn-lg">Create My Free Account</a>
+    </div>
+  </section>
+
+  <!-- ==================================================================
+       FOOTER
+       ================================================================== -->
+  <footer class="footer">
+    <div class="wrap footer-inner">
+      <div class="footer-brand">
+        <a href="landing.html" class="nav-brand">
+          <img src="assets/favicon.svg" alt="" width="30" height="30">
+          <span>FitTrack</span>
+        </a>
+        <div class="socials">
+          <a href="#" aria-label="Instagram"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1"/></svg></a>
+          <a href="#" aria-label="YouTube"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2" y="5" width="20" height="14" rx="4"/><path d="M10 9l5 3-5 3z"/></svg></a>
+          <a href="#" aria-label="GitHub"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 19c-4 1.3-4-2.2-6-2.7m12 5.2v-3.4c0-1 .1-1.4-.5-2 2.3-.2 4.5-1.1 4.5-5a3.9 3.9 0 0 0-1.1-2.7 3.6 3.6 0 0 0-.1-2.7s-.9-.3-3 1.1a10.3 10.3 0 0 0-5.4 0C7.3 5.4 6.4 5.7 6.4 5.7a3.6 3.6 0 0 0-.1 2.7A3.9 3.9 0 0 0 5.2 11c0 3.9 2.2 4.8 4.5 5-.4.4-.5.9-.5 1.5V21"/></svg></a>
+        </div>
+      </div>
+
+      <div class="footer-col">
+        <h4>Product</h4>
+        <a href="#features">Features</a>
+        <a href="#pricing">Pricing</a>
+        <a href="#how">How it works</a>
+        <a href="auth.html">Log In</a>
+      </div>
+
+      <div class="footer-col">
+        <h4>Training</h4>
+        <a href="#">Exercise library</a>
+        <a href="#">Programs</a>
+        <a href="#">Form guides</a>
+        <a href="#">Nutrition basics</a>
+      </div>
+
+      <div class="footer-col">
+        <h4>Project</h4>
+        <a href="#">About</a>
+        <a href="#">README</a>
+        <a href="#">Privacy</a>
+        <a href="#">Terms</a>
+      </div>
+    </div>
+
+    <div class="wrap footer-bottom">
+      <span>&copy; 2026 FitTrack. A student project &mdash; not a commercial service.</span>
+      <span>Made with plain HTML, CSS and JavaScript.</span>
+    </div>
+  </footer>
+
+  <script src="js/landing.js"></script>
+</body>
+</html>

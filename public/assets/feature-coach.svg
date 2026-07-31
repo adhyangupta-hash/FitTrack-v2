@@ -1,0 +1,57 @@
+<!-- Screenshot-style mockup of the AI Coach chat view. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 420" width="640" height="420" role="img"
+     aria-label="Mockup of the FitTrack AI coach chat suggesting a workout">
+  <defs>
+    <linearGradient id="ai-bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#17171c"/><stop offset="100%" stop-color="#0e0e11"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="640" height="420" rx="18" fill="url(#ai-bg)" stroke="#2a2a31"/>
+  <g><circle cx="30" cy="28" r="5" fill="#ff5f57"/><circle cx="48" cy="28" r="5" fill="#febc2e"/><circle cx="66" cy="28" r="5" fill="#28c840"/></g>
+  <text x="94" y="33" fill="#6b7080" font-family="Inter,sans-serif" font-size="12">AI Coach</text>
+  <line x1="0" y1="56" x2="640" y2="56" stroke="#26262d"/>
+
+  <!-- context chips showing what the coach knows about you -->
+  <g font-family="Inter,sans-serif" font-size="10" font-weight="600">
+    <rect x="24" y="72" width="104" height="24" rx="12" fill="#26262e"/><text x="40" y="88" fill="#9094a6">72.4 kg</text>
+    <rect x="136" y="72" width="124" height="24" rx="12" fill="#26262e"/><text x="152" y="88" fill="#9094a6">Goal: Lose weight</text>
+    <rect x="268" y="72" width="116" height="24" rx="12" fill="#26262e"/><text x="284" y="88" fill="#9094a6">Level: Beginner</text>
+  </g>
+
+  <!-- user message (right aligned, cream) -->
+  <rect x="288" y="116" width="328" height="42" rx="14" fill="#efe3cc"/>
+  <text x="308" y="142" fill="#0b0b0b" font-family="Inter,sans-serif" font-size="12.5" font-weight="600">I only have 20 minutes today. What should I do?</text>
+
+  <!-- coach avatar -->
+  <circle cx="42" cy="190" r="16" fill="#ffffff" opacity="0.16"/>
+  <path d="M42 181 l3 6 l6 3 l-6 3 l-3 6 l-3 -6 l-6 -3 l6 -3 z" fill="#ffffff"/>
+
+  <!-- coach reply -->
+  <rect x="68" y="172" width="410" height="122" rx="14" fill="#1b1b21" stroke="#2c2c34"/>
+  <g font-family="Inter,sans-serif" font-size="12.5" fill="#d6d8e0">
+    <text x="88" y="198">Perfect &#8212; here is a 20 minute full body circuit.</text>
+    <text x="88" y="222" fill="#9094a6">Do 3 rounds, resting 45 seconds between them:</text>
+    <text x="88" y="246" fill="#fff">&#8226;  Push-Up &#8212; 12 reps</text>
+    <text x="88" y="266" fill="#fff">&#8226;  Bodyweight Squat &#8212; 15 reps</text>
+    <text x="88" y="286" fill="#fff">&#8226;  Plank &#8212; 45 seconds</text>
+  </g>
+
+  <!-- load workout button -->
+  <rect x="68" y="306" width="182" height="34" rx="17" fill="#efe3cc"/>
+  <text x="159" y="328" text-anchor="middle" fill="#0b0b0b" font-family="Inter,sans-serif" font-size="12" font-weight="700">Load this workout</text>
+
+  <!-- suggestion chips -->
+  <g font-family="Inter,sans-serif" font-size="10.5">
+    <rect x="262" y="306" width="118" height="34" rx="17" fill="#1c1c22" stroke="#2c2c34"/>
+    <text x="321" y="328" text-anchor="middle" fill="#9094a6">Meal ideas</text>
+    <rect x="390" y="306" width="118" height="34" rx="17" fill="#1c1c22" stroke="#2c2c34"/>
+    <text x="449" y="328" text-anchor="middle" fill="#9094a6">Recovery tips</text>
+  </g>
+
+  <!-- input box -->
+  <rect x="24" y="360" width="592" height="38" rx="19" fill="#1c1c22" stroke="#2c2c34"/>
+  <text x="48" y="384" fill="#5b5f70" font-family="Inter,sans-serif" font-size="12">Ask your coach anything...</text>
+  <circle cx="592" cy="379" r="14" fill="#efe3cc"/>
+  <path d="M586 379 h11 m-4 -4 l4 4 l-4 4" stroke="#0b0b0b" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

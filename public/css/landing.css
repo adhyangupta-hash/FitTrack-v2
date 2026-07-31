@@ -1,0 +1,846 @@
+/*
+  FitTrack - Marketing landing page stylesheet
+  ------------------------------------------------------------------
+  Plain CSS. No framework, no build step.
+
+  Reading order:
+    1. Variables and reset
+    2. Shared bits (wrap, buttons, section headings, reveal animation)
+    3. Navbar
+    4. Hero
+    5. Stats + marquee
+    6. Features
+    7. How it works
+    8. Testimonials
+    9. Pricing + closing CTA
+   10. Footer
+   11. Responsive rules
+   12. prefers-reduced-motion
+  ------------------------------------------------------------------
+*/
+
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@500;600;700;800;900&display=swap');
+
+/* ==================================================================
+   1. VARIABLES AND RESET
+   ================================================================== */
+:root {
+  --bg: #08080a;
+  --bg-soft: #0e0e11;
+  --bg-card: #141418;
+
+  --cream: #efe3cc;
+  --cream-rgb: 239, 227, 204;
+  --tan: #c9a87c;
+  --chalk: #ffffff;
+
+  --text: #ffffff;
+  --text-2: #9ba0b0;
+  --text-3: #61657a;
+
+  --border: rgba(255, 255, 255, 0.08);
+  --border-2: rgba(255, 255, 255, 0.16);
+
+  --radius: 20px;
+  --radius-sm: 12px;
+
+  /* One easing curve reused everywhere so motion feels consistent */
+  --ease: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+html { scroll-behavior: smooth; }
+
+body {
+  font-family: 'Inter', system-ui, sans-serif;
+  background-color: var(--bg);
+  color: var(--text);
+  -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;          /* nothing may cause sideways scrolling */
+}
+
+h1, h2, h3, h4 { font-family: 'Outfit', sans-serif; letter-spacing: -0.025em; line-height: 1.1; }
+img { display: block; max-width: 100%; }
+a { color: inherit; }
+
+/* ==================================================================
+   2. SHARED PIECES
+   ================================================================== */
+
+/* Every section's content sits inside .wrap so all the left and right
+   edges line up down the whole page. */
+.wrap {
+  width: 100%;
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 0 1.5rem;
+}
+
+.text-accent { color: var(--cream); }
+
+/* --- Buttons --- */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  border: none;
+  border-radius: 50px;
+  padding: 0.85rem 1.7rem;
+  font-family: 'Inter', sans-serif;
+  font-size: 0.94rem;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: transform 0.25s var(--ease), background-color 0.25s ease,
+              box-shadow 0.25s ease, border-color 0.25s ease, color 0.25s ease;
+}
+.btn-sm { padding: 0.6rem 1.25rem; font-size: 0.86rem; }
+.btn-lg { padding: 1.05rem 2.2rem; font-size: 1rem; }
+.btn-block { width: 100%; margin-top: 1.25rem; }
+
+.btn-primary {
+  background-color: var(--cream);
+  color: #08080a;                 /* dark text - cream is far too light for white */
+  box-shadow: 0 8px 24px rgba(var(--cream-rgb), 0.22);
+}
+.btn-primary:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 14px 34px rgba(var(--cream-rgb), 0.34);
+}
+
+.btn-outline {
+  background-color: rgba(255, 255, 255, 0.04);
+  color: var(--text);
+  border: 1px solid var(--border-2);
+  backdrop-filter: blur(6px);
+}
+.btn-outline:hover { transform: translateY(-3px); border-color: var(--cream); color: var(--cream); }
+
+.btn-ghost { background: none; color: var(--text-2); padding: 0.6rem 1rem; }
+.btn-ghost:hover { color: var(--text); }
+
+/* --- Section shells --- */
+.section { padding: 7rem 0; }
+.section-alt { background-color: var(--bg-soft); border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+
+.section-head { max-width: 640px; margin: 0 auto 4rem; text-align: center; }
+
+.eyebrow {
+  display: inline-block;
+  font-size: 0.76rem;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--cream);
+  margin-bottom: 1rem;
+}
+
+.section-title { font-size: clamp(2rem, 4.4vw, 3.1rem); font-weight: 800; margin-bottom: 1rem; }
+.section-sub { color: var(--text-2); font-size: 1.02rem; line-height: 1.65; }
+
+/* --- Scroll reveal ---
+   Sections fade and slide up as they scroll into view.
+
+   IMPORTANT: .reveal on its own does NOTHING. The rule that hides an
+   element is written under html.js-reveal, and that class is only added
+   by landing.js once it has checked the browser really supports the
+   animation. So if JavaScript is switched off, fails, or the browser is
+   old, every section is simply visible straight away.
+
+   Getting this the wrong way round (hiding by default, showing with JS)
+   means one broken script leaves the whole page blank. */
+.js-reveal .reveal {
+  opacity: 0;
+  transform: translateY(34px);
+  transition: opacity 0.8s var(--ease), transform 0.8s var(--ease);
+}
+.js-reveal .reveal.is-visible { opacity: 1; transform: none; }
+
+/* --- Scroll progress bar --- */
+.scroll-progress {
+  position: fixed;
+  top: 0; left: 0;
+  height: 3px;
+  width: 0%;                    /* landing.js sets this as you scroll */
+  background: linear-gradient(90deg, var(--cream), var(--tan));
+  z-index: 200;
+}
+
+/* ==================================================================
+   3. NAVBAR
+   ================================================================== */
+.nav {
+  position: fixed;
+  top: 0; left: 0; right: 0;
+  z-index: 150;
+  transition: background-color 0.35s ease, border-color 0.35s ease, backdrop-filter 0.35s ease;
+  border-bottom: 1px solid transparent;
+}
+
+/* The frosted-glass state, switched on by landing.js after 60px of scroll */
+.nav.is-solid {
+  background-color: rgba(8, 8, 10, 0.72);
+  backdrop-filter: blur(18px) saturate(160%);
+  -webkit-backdrop-filter: blur(18px) saturate(160%);
+  border-bottom-color: var(--border);
+}
+
+.nav-inner {
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 1rem 1.5rem;
+  display: flex;
+  align-items: center;
+  gap: 2rem;
+}
+
+.nav-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  font-family: 'Outfit', sans-serif;
+  font-size: 1.28rem;
+  font-weight: 800;
+  text-decoration: none;
+  color: var(--text);
+}
+
+.nav-links { display: flex; gap: 2rem; margin-left: auto; }
+.nav-links a {
+  position: relative;
+  font-size: 0.92rem;
+  font-weight: 500;
+  color: var(--text-2);
+  text-decoration: none;
+  transition: color 0.25s ease;
+}
+.nav-links a:hover { color: var(--text); }
+
+/* A cream underline that grows out from the middle on hover */
+.nav-links a::after {
+  content: "";
+  position: absolute;
+  left: 50%; bottom: -6px;
+  width: 0; height: 2px;
+  background-color: var(--cream);
+  border-radius: 2px;
+  transform: translateX(-50%);
+  transition: width 0.28s var(--ease);
+}
+.nav-links a:hover::after { width: 100%; }
+
+.nav-actions { display: flex; align-items: center; gap: 0.5rem; }
+
+/* Hamburger, hidden until the screen gets narrow */
+.nav-burger {
+  display: none;
+  flex-direction: column;
+  gap: 5px;
+  background: none;
+  border: none;
+  cursor: pointer;
+  padding: 0.5rem;
+  margin-left: auto;
+}
+.nav-burger span {
+  width: 24px; height: 2px;
+  background-color: var(--text);
+  border-radius: 2px;
+  transition: transform 0.3s var(--ease), opacity 0.2s ease;
+}
+/* Turn the three bars into an X when the menu is open */
+.nav-burger.is-open span:nth-child(1) { transform: translateY(7px) rotate(45deg); }
+.nav-burger.is-open span:nth-child(2) { opacity: 0; }
+.nav-burger.is-open span:nth-child(3) { transform: translateY(-7px) rotate(-45deg); }
+
+/* ==================================================================
+   4. HERO
+   ================================================================== */
+.hero {
+  position: relative;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 8rem 1.5rem 6rem;
+  overflow: hidden;
+
+  /* This gradient is the safety net. If the video never loads, this is
+     what the visitor sees, and it still looks deliberate. */
+  background:
+    radial-gradient(circle at 22% 28%, rgba(var(--cream-rgb), 0.16), transparent 46%),
+    radial-gradient(circle at 80% 72%, rgba(201, 168, 124, 0.14), transparent 48%),
+    linear-gradient(160deg, #101014 0%, #08080a 60%);
+}
+
+.hero-video {
+  position: absolute;
+  inset: 0;
+  width: 100%; height: 100%;
+  object-fit: cover;
+  opacity: 0.4;              /* dimmed so the headline stays legible */
+  z-index: 0;
+}
+
+/* A dark wash over the video: darker at the edges, clear in the middle */
+.hero-scrim {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background:
+    linear-gradient(180deg, rgba(8,8,10,0.86) 0%, rgba(8,8,10,0.5) 34%, rgba(8,8,10,0.94) 100%),
+    radial-gradient(circle at 50% 45%, transparent 20%, rgba(8,8,10,0.6) 78%);
+}
+
+.hero-content { position: relative; z-index: 2; max-width: 880px; }
+
+.hero-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  background-color: rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--border-2);
+  border-radius: 50px;
+  padding: 0.5rem 1.1rem;
+  font-size: 0.82rem;
+  font-weight: 500;
+  color: var(--text-2);
+  margin-bottom: 2rem;
+  backdrop-filter: blur(8px);
+}
+.hero-dot {
+  width: 7px; height: 7px;
+  border-radius: 50%;
+  background-color: var(--cream);
+  box-shadow: 0 0 10px var(--cream);
+  animation: pulse 2.4s ease-in-out infinite;
+}
+@keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+
+.hero-title {
+  font-size: clamp(2.8rem, 8vw, 6rem);
+  font-weight: 900;
+  margin-bottom: 1.6rem;
+}
+
+.hero-sub {
+  font-size: clamp(1rem, 1.6vw, 1.18rem);
+  color: var(--text-2);
+  line-height: 1.7;
+  max-width: 620px;
+  margin: 0 auto 2.6rem;
+}
+
+.hero-ctas { display: flex; gap: 1rem; justify-content: center; flex-wrap: wrap; }
+.hero-note { margin-top: 1.8rem; font-size: 0.84rem; color: var(--text-3); }
+
+/* Little animated mouse hint at the bottom of the hero */
+.hero-scroll-hint {
+  position: absolute;
+  bottom: 2.2rem; left: 50%;
+  transform: translateX(-50%);
+  z-index: 2;
+  width: 24px; height: 38px;
+  border: 2px solid var(--border-2);
+  border-radius: 14px;
+  display: flex;
+  justify-content: center;
+  padding-top: 7px;
+}
+.hero-scroll-hint span {
+  width: 3px; height: 7px;
+  border-radius: 2px;
+  background-color: var(--cream);
+  animation: wheel 1.9s var(--ease) infinite;
+}
+@keyframes wheel {
+  0% { opacity: 0; transform: translateY(0); }
+  35% { opacity: 1; }
+  100% { opacity: 0; transform: translateY(13px); }
+}
+
+/* ==================================================================
+   5. STATS AND MARQUEE
+   ================================================================== */
+.stats { padding: 5rem 0; border-bottom: 1px solid var(--border); }
+
+.stats-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 1.5rem;
+  text-align: center;
+}
+.stat { display: flex; flex-direction: column; gap: 0.5rem; }
+.stat-num {
+  font-family: 'Outfit', sans-serif;
+  font-size: clamp(2.4rem, 5vw, 3.6rem);
+  font-weight: 900;
+  color: var(--cream);
+  /* Stops the row jiggling sideways while the digits count up */
+  font-variant-numeric: tabular-nums;
+}
+.stat:nth-child(2) .stat-num { color: var(--chalk); }
+.stat:nth-child(3) .stat-num { color: var(--tan); }
+.stat-label {
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--text-3);
+}
+
+/* --- marquee --- */
+.marquee {
+  overflow: hidden;
+  padding: 1.6rem 0;
+  border-bottom: 1px solid var(--border);
+  /* Fade the chips out at both ends instead of cutting them off hard */
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent);
+          mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent);
+}
+.marquee-track {
+  display: flex;
+  gap: 1rem;
+  width: max-content;
+  /* The list is duplicated in the HTML, so sliding left by exactly half
+     lands the copy where the original started - an invisible loop. */
+  animation: marquee 34s linear infinite;
+}
+@keyframes marquee { to { transform: translateX(-50%); } }
+
+.chip {
+  flex-shrink: 0;
+  padding: 0.55rem 1.3rem;
+  border: 1px solid var(--border);
+  border-radius: 50px;
+  font-size: 0.88rem;
+  font-weight: 500;
+  color: var(--text-2);
+  background-color: rgba(255, 255, 255, 0.02);
+  white-space: nowrap;
+}
+
+/* ==================================================================
+   6. FEATURES
+   ================================================================== */
+.feature-row {
+  display: grid;
+  grid-template-columns: 1fr 1.15fr;
+  gap: clamp(2rem, 6vw, 5rem);
+  align-items: center;
+  margin-bottom: 7rem;
+}
+.feature-row:last-child { margin-bottom: 0; }
+
+/* On flipped rows the picture is told to draw first (column 1) and the
+   text second, which visually swaps the two sides. */
+.feature-row.row-flip .feature-media { order: -1; }
+
+.feature-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 52px; height: 52px;
+  border-radius: 16px;
+  background-color: rgba(var(--cream-rgb), 0.1);
+  border: 1px solid rgba(var(--cream-rgb), 0.22);
+  color: var(--cream);
+  margin-bottom: 1.5rem;
+}
+.feature-icon svg { width: 25px; height: 25px; }
+
+.feature-text h3 { font-size: clamp(1.6rem, 3vw, 2.15rem); font-weight: 800; margin-bottom: 1rem; }
+.feature-text p { color: var(--text-2); line-height: 1.75; margin-bottom: 1.5rem; }
+
+.feature-list { list-style: none; display: flex; flex-direction: column; gap: 0.7rem; }
+.feature-list li {
+  position: relative;
+  padding-left: 1.7rem;
+  font-size: 0.93rem;
+  color: var(--text-2);
+}
+/* A tick mark drawn with two CSS borders rotated 45 degrees */
+.feature-list li::before {
+  content: "";
+  position: absolute;
+  left: 2px; top: 0.35em;
+  width: 6px; height: 11px;
+  border: solid var(--cream);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+
+/* The screenshot card. It tips slightly towards you on hover.
+   perspective makes the rotation look three-dimensional rather than flat. */
+.feature-media { perspective: 1100px; }
+.tilt-card {
+  border-radius: var(--radius);
+  overflow: hidden;
+  border: 1px solid var(--border);
+  background-color: var(--bg-card);
+  box-shadow: 0 26px 60px rgba(0, 0, 0, 0.55);
+  transform: rotateY(-5deg) rotateX(2deg);
+  transition: transform 0.55s var(--ease), box-shadow 0.55s var(--ease), border-color 0.4s ease;
+}
+.row-flip .tilt-card { transform: rotateY(5deg) rotateX(2deg); }
+
+.tilt-card:hover {
+  transform: rotateY(0deg) rotateX(0deg) translateY(-8px) scale(1.015);
+  box-shadow: 0 34px 80px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(var(--cream-rgb), 0.18);
+  border-color: rgba(var(--cream-rgb), 0.25);
+}
+
+/* ==================================================================
+   7. HOW IT WORKS
+   ================================================================== */
+.steps {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 2.5rem;
+}
+
+/* The horizontal rail behind the numbered circles */
+.steps-line {
+  position: absolute;
+  top: 28px;                  /* lines up with the middle of the circles */
+  left: 16%; right: 16%;
+  height: 2px;
+  background-color: var(--border);
+  border-radius: 2px;
+  overflow: hidden;
+}
+.steps-line-fill {
+  display: block;
+  height: 100%;
+  width: 0;                   /* landing.js grows this to 100% */
+  background: linear-gradient(90deg, var(--cream), var(--tan));
+  transition: width 1.5s var(--ease);
+}
+
+.step { text-align: center; position: relative; }
+.step-num {
+  width: 56px; height: 56px;
+  margin: 0 auto 1.5rem;
+  border-radius: 50%;
+  background-color: var(--bg);
+  border: 2px solid var(--cream);
+  color: var(--cream);
+  font-family: 'Outfit', sans-serif;
+  font-size: 1.4rem;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  z-index: 1;                 /* sits on top of the rail */
+}
+.step h3 { font-size: 1.25rem; font-weight: 700; margin-bottom: 0.7rem; }
+.step p { color: var(--text-2); font-size: 0.93rem; line-height: 1.7; }
+
+/* ==================================================================
+   8. TESTIMONIALS
+   ================================================================== */
+.carousel { max-width: 780px; margin: 0 auto; }
+
+/* The viewport is a stack: every quote sits in the same place and only
+   the active one is visible. */
+.carousel-viewport { position: relative; min-height: 300px; }
+
+.quote {
+  position: absolute;
+  inset: 0;
+  background-color: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: clamp(1.75rem, 4vw, 2.75rem);
+  opacity: 0;
+  transform: translateY(14px);
+  pointer-events: none;       /* invisible cards must not swallow clicks */
+  transition: opacity 0.55s var(--ease), transform 0.55s var(--ease);
+}
+.quote.is-active { opacity: 1; transform: none; pointer-events: auto; }
+
+.stars { color: var(--cream); letter-spacing: 3px; margin-bottom: 1.25rem; font-size: 1.05rem; }
+
+.quote blockquote {
+  font-family: 'Outfit', sans-serif;
+  font-size: clamp(1.05rem, 2.1vw, 1.35rem);
+  font-weight: 500;
+  line-height: 1.55;
+  letter-spacing: -0.01em;
+  margin-bottom: 1.75rem;
+}
+
+.quote figcaption { display: flex; align-items: center; gap: 0.9rem; }
+.quote figcaption span:last-child { display: flex; flex-direction: column; }
+.quote figcaption strong { font-size: 0.95rem; font-weight: 600; }
+.quote figcaption small { font-size: 0.8rem; color: var(--text-3); margin-top: 2px; }
+
+/* --a is set inline in the HTML so each reviewer gets a different colour */
+.avatar {
+  width: 44px; height: 44px;
+  border-radius: 50%;
+  background-color: var(--a, var(--cream));
+  color: #08080a;
+  font-family: 'Outfit', sans-serif;
+  font-weight: 800;
+  font-size: 1.1rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.carousel-dots { display: flex; justify-content: center; gap: 0.6rem; margin-top: 1.75rem; }
+.dot {
+  width: 9px; height: 9px;
+  border-radius: 50%;
+  border: none;
+  background-color: var(--border-2);
+  cursor: pointer;
+  padding: 0;
+  transition: width 0.35s var(--ease), background-color 0.35s ease;
+}
+.dot.is-active { width: 28px; border-radius: 50px; background-color: var(--cream); }
+
+/* ==================================================================
+   9. PRICING AND CLOSING CTA
+   ================================================================== */
+.price-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(270px, 1fr));
+  gap: 1.5rem;
+  align-items: start;
+}
+
+.price-card {
+  position: relative;
+  background-color: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 2.25rem 1.9rem;
+  transition: transform 0.35s var(--ease), border-color 0.35s ease;
+}
+.price-card:hover { transform: translateY(-6px); border-color: var(--border-2); }
+
+/* The middle card is lifted and outlined to draw the eye */
+.price-card.is-featured {
+  border-color: var(--cream);
+  background:
+    linear-gradient(180deg, rgba(var(--cream-rgb), 0.07), transparent 55%),
+    var(--bg-card);
+  transform: scale(1.03);
+}
+.price-card.is-featured:hover { transform: scale(1.03) translateY(-6px); }
+
+.price-badge {
+  position: absolute;
+  top: -12px; left: 50%;
+  transform: translateX(-50%);
+  background-color: var(--cream);
+  color: #08080a;
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  padding: 0.35rem 0.85rem;
+  border-radius: 50px;
+  white-space: nowrap;
+}
+
+.price-name {
+  font-size: 0.82rem;
+  font-weight: 700;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+  color: var(--text-2);
+  margin-bottom: 0.9rem;
+}
+.price-amount {
+  font-family: 'Outfit', sans-serif;
+  font-size: 2.9rem;
+  font-weight: 900;
+  line-height: 1;
+  margin-bottom: 1.6rem;
+}
+.price-amount small { font-size: 0.9rem; font-weight: 500; color: var(--text-3); margin-left: 0.25rem; }
+
+.price-list { list-style: none; display: flex; flex-direction: column; gap: 0.75rem; }
+.price-list li {
+  position: relative;
+  padding-left: 1.6rem;
+  font-size: 0.9rem;
+  color: var(--text-2);
+}
+.price-list li::before {
+  content: "";
+  position: absolute;
+  left: 2px; top: 0.3em;
+  width: 6px; height: 11px;
+  border: solid var(--cream);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+
+.pricing-note {
+  max-width: 620px;
+  margin: 2.5rem auto 0;
+  text-align: center;
+  font-size: 0.83rem;
+  color: var(--text-3);
+  line-height: 1.65;
+}
+
+/* --- closing CTA band --- */
+.cta {
+  padding: 7rem 0;
+  background:
+    radial-gradient(circle at 50% 0%, rgba(var(--cream-rgb), 0.11), transparent 58%),
+    var(--bg);
+}
+.cta-inner { text-align: center; max-width: 700px; }
+.cta-inner h2 { font-size: clamp(2rem, 5vw, 3.4rem); font-weight: 900; margin-bottom: 1rem; }
+.cta-inner p { color: var(--text-2); font-size: 1.05rem; margin-bottom: 2.25rem; }
+
+/* ==================================================================
+   10. FOOTER
+   ================================================================== */
+.footer { border-top: 1px solid var(--border); background-color: var(--bg-soft); padding-top: 4rem; }
+
+.footer-inner {
+  display: grid;
+  grid-template-columns: 1.7fr 1fr 1fr 1fr;
+  gap: 2.5rem;
+  padding-bottom: 3rem;
+}
+.footer-brand p {
+  margin-top: 1rem;
+  font-size: 0.88rem;
+  color: var(--text-3);
+  line-height: 1.7;
+  max-width: 30ch;
+}
+
+.socials { display: flex; gap: 0.7rem; margin-top: 1.5rem; }
+.socials a {
+  width: 36px; height: 36px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-3);
+  transition: color 0.25s ease, border-color 0.25s ease;
+}
+.socials a:hover { color: var(--cream); border-color: rgba(var(--cream-rgb), 0.4); }
+.socials svg { width: 17px; height: 17px; }
+
+.footer-col { display: flex; flex-direction: column; gap: 0.8rem; }
+.footer-col h4 {
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--text);
+  margin-bottom: 0.3rem;
+}
+.footer-col a {
+  font-size: 0.88rem;
+  color: var(--text-3);
+  text-decoration: none;
+  transition: color 0.22s ease;
+}
+.footer-col a:hover { color: var(--cream); }
+
+.footer-bottom {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+  border-top: 1px solid var(--border);
+  padding-top: 1.5rem;
+  padding-bottom: 1.5rem;
+  font-size: 0.8rem;
+  color: var(--text-3);
+}
+
+/* ==================================================================
+   11. RESPONSIVE
+   ================================================================== */
+@media (max-width: 960px) {
+  .section { padding: 5rem 0; }
+
+  /* Features become a single stacked column. The order:-1 on flipped
+     rows is cancelled so every picture sits under its own text. */
+  .feature-row { grid-template-columns: 1fr; gap: 2.5rem; margin-bottom: 4.5rem; }
+  .feature-row.row-flip .feature-media { order: 0; }
+  .tilt-card, .row-flip .tilt-card { transform: none; }
+
+  .steps { grid-template-columns: 1fr; gap: 3rem; }
+  .steps-line { display: none; }   /* a horizontal rail makes no sense stacked */
+
+  .footer-inner { grid-template-columns: 1fr 1fr; }
+}
+
+@media (max-width: 720px) {
+  /* Swap the desktop link row for a drop-down panel */
+  .nav-links {
+    position: fixed;
+    top: 68px; left: 0; right: 0;
+    flex-direction: column;
+    gap: 0;
+    background-color: rgba(8, 8, 10, 0.97);
+    backdrop-filter: blur(18px);
+    border-bottom: 1px solid var(--border);
+    padding: 0 1.5rem;
+    max-height: 0;
+    overflow: hidden;
+    transition: max-height 0.4s var(--ease), padding 0.3s ease;
+  }
+  .nav-links.is-open { max-height: 320px; padding: 1rem 1.5rem 1.5rem; }
+  .nav-links a { padding: 0.9rem 0; border-bottom: 1px solid var(--border); }
+  .nav-links a::after { display: none; }
+
+  .nav-burger { display: flex; }
+  .nav-actions { display: none; }
+
+  .stats-grid { grid-template-columns: repeat(2, 1fr); gap: 2.5rem 1rem; }
+  .price-card.is-featured { transform: none; }
+  .price-card.is-featured:hover { transform: translateY(-6px); }
+  .footer-inner { grid-template-columns: 1fr; gap: 2rem; }
+  .footer-bottom { flex-direction: column; gap: 0.5rem; }
+  .carousel-viewport { min-height: 360px; }
+}
+
+@media (max-width: 420px) {
+  .hero-ctas { flex-direction: column; width: 100%; }
+  .hero-ctas .btn { width: 100%; }
+  .carousel-viewport { min-height: 420px; }
+}
+
+/* ==================================================================
+   12. REDUCED MOTION
+   Some people set their operating system to minimise animation, often
+   because movement makes them feel unwell. We must respect that: every
+   animation and transition is switched off, and the reveal elements are
+   forced to their final visible state so no content disappears.
+   ================================================================== */
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+
+  *, *::before, *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
+
+  .js-reveal .reveal { opacity: 1 !important; transform: none !important; }
+  .marquee-track { animation: none; }
+  .hero-scroll-hint { display: none; }
+}

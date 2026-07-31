@@ -1,0 +1,77 @@
+<!-- Screenshot-style mockup of the Progress Analytics view. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 420" width="640" height="420" role="img"
+     aria-label="Mockup of FitTrack analytics showing a bodyweight line chart and a training volume bar chart">
+  <defs>
+    <linearGradient id="an-bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#17171c"/><stop offset="100%" stop-color="#0e0e11"/>
+    </linearGradient>
+    <linearGradient id="an-fill" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#efe3cc" stop-opacity="0.32"/>
+      <stop offset="100%" stop-color="#efe3cc" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="640" height="420" rx="18" fill="url(#an-bg)" stroke="#2a2a31"/>
+  <g><circle cx="30" cy="28" r="5" fill="#ff5f57"/><circle cx="48" cy="28" r="5" fill="#febc2e"/><circle cx="66" cy="28" r="5" fill="#28c840"/></g>
+  <text x="94" y="33" fill="#6b7080" font-family="Inter,sans-serif" font-size="12">Progress Analytics</text>
+  <line x1="0" y1="56" x2="640" y2="56" stroke="#26262d"/>
+
+  <!-- KPI row -->
+  <g font-family="Inter,sans-serif">
+    <rect x="24" y="74" width="140" height="60" rx="12" fill="#1b1b21" stroke="#2c2c34"/>
+    <text x="40" y="97" fill="#6b7080" font-size="10">BODYWEIGHT</text>
+    <text x="40" y="120" fill="#fff" font-family="Outfit,sans-serif" font-size="20" font-weight="800">72.4 kg</text>
+
+    <rect x="176" y="74" width="140" height="60" rx="12" fill="#1b1b21" stroke="#2c2c34"/>
+    <text x="192" y="97" fill="#6b7080" font-size="10">BMI</text>
+    <text x="192" y="120" fill="#ffffff" font-family="Outfit,sans-serif" font-size="20" font-weight="800">22.9</text>
+
+    <rect x="328" y="74" width="140" height="60" rx="12" fill="#1b1b21" stroke="#2c2c34"/>
+    <text x="344" y="97" fill="#6b7080" font-size="10">SESSIONS</text>
+    <text x="344" y="120" fill="#efe3cc" font-family="Outfit,sans-serif" font-size="20" font-weight="800">34</text>
+
+    <rect x="480" y="74" width="136" height="60" rx="12" fill="#1b1b21" stroke="#2c2c34"/>
+    <text x="496" y="97" fill="#6b7080" font-size="10">STREAK</text>
+    <text x="496" y="120" fill="#c9a87c" font-family="Outfit,sans-serif" font-size="20" font-weight="800">12 days</text>
+  </g>
+
+  <!-- line chart panel -->
+  <rect x="24" y="150" width="368" height="180" rx="14" fill="#1b1b21" stroke="#2c2c34"/>
+  <text x="44" y="176" fill="#fff" font-family="Inter,sans-serif" font-size="12" font-weight="700">Bodyweight trend</text>
+
+  <!-- grid lines -->
+  <g stroke="#26262d" stroke-width="1">
+    <line x1="44" y1="206" x2="372" y2="206"/><line x1="44" y1="244" x2="372" y2="244"/>
+    <line x1="44" y1="282" x2="372" y2="282"/><line x1="44" y1="308" x2="372" y2="308"/>
+  </g>
+
+  <!-- area + line -->
+  <path d="M56 216 L110 232 L164 224 L218 254 L272 268 L326 262 L360 288 L360 308 L56 308 Z" fill="url(#an-fill)"/>
+  <polyline points="56,216 110,232 164,224 218,254 272,268 326,262 360,288"
+            fill="none" stroke="#efe3cc" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+  <g fill="#efe3cc">
+    <circle cx="110" cy="232" r="3.4"/><circle cx="218" cy="254" r="3.4"/><circle cx="360" cy="288" r="4.4"/>
+  </g>
+
+  <!-- bar chart panel -->
+  <rect x="404" y="150" width="212" height="180" rx="14" fill="#1b1b21" stroke="#2c2c34"/>
+  <text x="424" y="176" fill="#fff" font-family="Inter,sans-serif" font-size="12" font-weight="700">Volume / session</text>
+  <g fill="#ffffff">
+    <rect x="426" y="256" width="20" height="52" rx="5"/>
+    <rect x="456" y="230" width="20" height="78" rx="5"/>
+    <rect x="486" y="242" width="20" height="66" rx="5"/>
+    <rect x="516" y="204" width="20" height="104" rx="5"/>
+    <rect x="546" y="218" width="20" height="90" rx="5"/>
+    <rect x="576" y="192" width="20" height="116" rx="5" fill="#efe3cc"/>
+  </g>
+  <line x1="424" y1="308" x2="596" y2="308" stroke="#2c2c34"/>
+
+  <!-- weight log rows -->
+  <g font-family="Inter,sans-serif" font-size="11">
+    <rect x="24" y="346" width="592" height="50" rx="12" fill="#1b1b21" stroke="#2c2c34"/>
+    <text x="44" y="368" fill="#6b7080">28 Jul</text><text x="120" y="368" fill="#fff">72.4 kg</text>
+    <text x="220" y="368" fill="#ffffff">&#8722;0.3 kg</text>
+    <text x="44" y="386" fill="#6b7080">24 Jul</text><text x="120" y="386" fill="#fff">72.7 kg</text>
+    <text x="220" y="386" fill="#ffffff">&#8722;0.5 kg</text>
+  </g>
+</svg>

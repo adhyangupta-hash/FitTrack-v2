@@ -1,0 +1,17 @@
+{
+  "name": "fittrack",
+  "version": "1.0.0",
+  "description": "FitTrack - a fitness tracking web app with a small Node + SQLite authentication layer (Class 12 school project).",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "keywords": ["fitness", "express", "sqlite", "school-project"],
+  "license": "MIT",
+  "dependencies": {
+    "bcryptjs": "^2.4.3",
+    "better-sqlite3": "^11.10.0",
+    "express": "^4.21.2",
+    "jsonwebtoken": "^9.0.2"
+  }
+}

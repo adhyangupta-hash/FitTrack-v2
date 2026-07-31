@@ -1,0 +1,510 @@
+/*
+  FitTrack - Log In / Sign Up page stylesheet
+  ------------------------------------------------------------------
+  Layout plan:
+    .auth-layout  is a CSS grid split into two columns.
+      left  -> .auth-visual  (artwork + quote)
+      right -> .auth-panel   (form card + plan cards, scrolls on its own)
+    Below 900px the grid collapses to ONE column and the artwork is
+    hidden, so phones get a clean full-width form.
+  ------------------------------------------------------------------
+*/
+
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@500;600;700;800;900&display=swap');
+
+:root {
+  --bg-primary: #0B0B0B;
+  --bg-card: #141416;
+  --bg-input: #1a1a1e;
+
+  --cream: #efe3cc;
+  --cream-rgb: 239, 227, 204;
+  --tan: #c9a87c;
+  --chalk: #ffffff;
+  --danger: #ff4d6d;
+
+  --text-primary: #ffffff;
+  --text-secondary: #9094a6;
+  --text-muted: #5b5f70;
+
+  --border: rgba(255, 255, 255, 0.09);
+  --border-hover: rgba(255, 255, 255, 0.18);
+  --radius-lg: 22px;
+  --radius-md: 14px;
+  --radius-sm: 10px;
+}
+
+/* --- Reset ------------------------------------------------------- */
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+body {
+  font-family: 'Inter', system-ui, sans-serif;
+  background-color: var(--bg-primary);
+  color: var(--text-primary);
+  -webkit-font-smoothing: antialiased;
+  min-height: 100vh;
+}
+
+h1, h2, h3 { font-family: 'Outfit', sans-serif; letter-spacing: -0.02em; }
+
+/* ==================================================================
+   THE TWO-COLUMN SPLIT
+   ================================================================== */
+.auth-layout {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  min-height: 100vh;
+}
+
+/* ---------------- LEFT: artwork panel ---------------------------- */
+.auth-visual {
+  position: relative;      /* so the caption can sit on top of the image */
+  overflow: hidden;
+  display: flex;
+  align-items: flex-end;
+}
+
+.auth-visual-img {
+  position: absolute;
+  inset: 0;                /* shorthand for top/right/bottom/left: 0 */
+  width: 100%;
+  height: 100%;
+  object-fit: cover;       /* fill the panel without squashing the artwork */
+}
+
+/* The caption column sits on top of the artwork. It is a flex column
+   with the brand pinned to the top (margin-bottom:auto pushes the rest
+   down) and the quote + stats resting at the bottom. */
+.auth-visual-content {
+  position: relative;      /* sits above .auth-visual-img */
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding: 3rem;
+  width: 100%;
+}
+
+.auth-brand {
+  margin-bottom: auto;     /* eats all the spare space, pinning this to the top */
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  font-family: 'Outfit', sans-serif;
+  font-weight: 800;
+  font-size: 1.35rem;
+  color: #fff;
+  text-decoration: none;
+}
+.auth-brand-mark { width: 34px; height: 34px; }
+
+.auth-quote {
+  font-family: 'Outfit', sans-serif;
+  font-size: clamp(1.5rem, 2.6vw, 2.3rem);
+  font-weight: 700;
+  line-height: 1.25;
+  max-width: 20ch;
+  margin-bottom: 1rem;
+}
+
+.auth-quote-by {
+  color: var(--text-secondary);
+  font-size: 0.95rem;
+  max-width: 34ch;
+  margin-bottom: 2.5rem;
+}
+
+.auth-visual-stats {
+  display: flex;
+  gap: 2.5rem;
+  list-style: none;
+}
+.auth-visual-stats li { display: flex; flex-direction: column; }
+.auth-visual-stats strong {
+  font-family: 'Outfit', sans-serif;
+  font-size: 1.7rem;
+  color: var(--cream);
+}
+.auth-visual-stats span {
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+/* ---------------- RIGHT: form panel ------------------------------ */
+.auth-panel {
+  padding: 3rem clamp(1.25rem, 4vw, 4rem);
+  display: flex;
+  flex-direction: column;
+  gap: 2.5rem;
+  overflow-y: auto;
+  max-height: 100vh;
+}
+
+.auth-back {
+  color: var(--text-secondary);
+  text-decoration: none;
+  font-size: 0.88rem;
+  align-self: flex-start;
+  transition: color 0.2s ease;
+}
+.auth-back:hover { color: var(--cream); }
+
+.auth-card { width: 100%; max-width: 460px; }
+
+.auth-title { font-size: 2rem; font-weight: 800; margin-bottom: 0.4rem; }
+.auth-subtitle { color: var(--text-secondary); font-size: 0.95rem; margin-bottom: 2rem; }
+
+/* ==================================================================
+   TAB SWITCHER (Log In / Sign Up)
+   ================================================================== */
+.auth-tabs {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr 1fr;   /* two equal halves */
+  background-color: var(--bg-input);
+  border: 1px solid var(--border);
+  border-radius: 50px;
+  padding: 5px;
+  margin-bottom: 1.75rem;
+}
+
+/* The sliding pill. It is exactly half the width of the container
+   (minus the padding), and auth.js slides it right by 100% of itself
+   when the Sign Up tab is picked. */
+.auth-tab-slider {
+  position: absolute;
+  top: 5px;
+  left: 5px;
+  width: calc(50% - 5px);
+  height: calc(100% - 10px);
+  background-color: var(--cream);
+  border-radius: 50px;
+  transition: transform 0.32s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.auth-tab-slider.to-signup { transform: translateX(100%); }
+
+.auth-tab {
+  position: relative;      /* keeps the text above the sliding pill */
+  z-index: 1;
+  background: none;
+  border: none;
+  padding: 0.7rem 1rem;
+  border-radius: 50px;
+  font-family: 'Inter', sans-serif;
+  font-size: 0.92rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: color 0.25s ease;
+}
+.auth-tab.is-active { color: #0B0B0B; }   /* dark text on the cream pill */
+
+/* ==================================================================
+   FORMS
+   ================================================================== */
+.auth-form { display: flex; flex-direction: column; gap: 1.1rem; }
+.auth-form.is-hidden { display: none; }
+
+.field { display: flex; flex-direction: column; gap: 0.45rem; }
+
+.field label {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  letter-spacing: 0.01em;
+}
+
+.field input {
+  width: 100%;
+  background-color: var(--bg-input);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 0.85rem 1rem;
+  color: var(--text-primary);
+  font-family: 'Inter', sans-serif;
+  font-size: 0.95rem;
+  outline: none;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+.field input::placeholder { color: var(--text-muted); }
+.field input:focus {
+  border-color: var(--cream);
+  box-shadow: 0 0 0 3px rgba(var(--cream-rgb), 0.13);
+}
+
+/* auth.js adds .has-error to a field that failed validation */
+.field.has-error input { border-color: var(--danger); }
+.field.has-error input:focus { box-shadow: 0 0 0 3px rgba(255, 77, 109, 0.15); }
+
+.field-error {
+  font-size: 0.78rem;
+  color: var(--danger);
+  min-height: 0;          /* takes up no room until it has text in it */
+}
+
+/* --- show / hide password button --- */
+.password-wrap { position: relative; display: flex; }
+.password-wrap input { padding-right: 4rem; }
+.password-toggle {
+  position: absolute;
+  right: 0.6rem;
+  top: 50%;
+  transform: translateY(-50%);
+  background: none;
+  border: none;
+  color: var(--text-muted);
+  font-size: 0.76rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  cursor: pointer;
+  padding: 0.3rem 0.4rem;
+}
+.password-toggle:hover { color: var(--cream); }
+
+/* --- password strength meter --- */
+.strength { display: flex; align-items: center; gap: 0.7rem; margin-top: 0.15rem; }
+.strength[hidden] { display: none; }
+
+.strength-bars { display: flex; gap: 4px; flex: 1; }
+.strength-bar {
+  flex: 1;
+  height: 4px;
+  border-radius: 4px;
+  background-color: rgba(255, 255, 255, 0.09);
+  transition: background-color 0.25s ease;
+}
+
+/* The score class goes on .strength, and colours the first N bars.
+   :nth-child(-n+2) means "the first 2 bars", and so on. */
+.strength.score-1 .strength-bar:nth-child(-n+1) { background-color: var(--danger); }
+.strength.score-2 .strength-bar:nth-child(-n+2) { background-color: var(--tan); }
+.strength.score-3 .strength-bar:nth-child(-n+3) { background-color: #ffd23f; }
+.strength.score-4 .strength-bar:nth-child(-n+4) { background-color: var(--chalk); }
+
+.strength-label { font-size: 0.75rem; font-weight: 600; color: var(--text-muted); min-width: 5.5ch; }
+.strength.score-1 .strength-label { color: var(--danger); }
+.strength.score-2 .strength-label { color: var(--tan); }
+.strength.score-3 .strength-label { color: #ffd23f; }
+.strength.score-4 .strength-label { color: var(--chalk); }
+
+/* --- messages coming back from the server --- */
+.form-message {
+  font-size: 0.85rem;
+  border-radius: var(--radius-sm);
+  padding: 0;
+  max-height: 0;
+  overflow: hidden;
+  transition: max-height 0.2s ease, padding 0.2s ease;
+}
+.form-message.is-error,
+.form-message.is-success {
+  padding: 0.7rem 0.9rem;
+  max-height: 8rem;
+}
+.form-message.is-error {
+  background-color: rgba(255, 77, 109, 0.1);
+  border: 1px solid rgba(255, 77, 109, 0.28);
+  color: #ff8fa3;
+}
+.form-message.is-success {
+  background-color: rgba(var(--cream-rgb), 0.09);
+  border: 1px solid rgba(var(--cream-rgb), 0.3);
+  color: var(--cream);
+}
+
+/* ==================================================================
+   BUTTONS
+   ================================================================== */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  border: none;
+  border-radius: 50px;
+  padding: 0.9rem 1.6rem;
+  font-family: 'Inter', sans-serif;
+  font-size: 0.95rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease;
+}
+.btn-block { width: 100%; margin-top: 0.4rem; }
+
+.btn-primary {
+  background-color: var(--cream);
+  color: #0B0B0B;                 /* dark text: cream is too light for white */
+  box-shadow: 0 6px 18px rgba(var(--cream-rgb), 0.2);
+}
+.btn-primary:hover:not(:disabled) {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 26px rgba(var(--cream-rgb), 0.32);
+}
+.btn:disabled { opacity: 0.55; cursor: not-allowed; transform: none; }
+
+/* ==================================================================
+   SUBSCRIPTION PLAN CARDS
+   ================================================================== */
+.plans { width: 100%; max-width: 780px; }
+
+.plans-head { margin-bottom: 1.25rem; }
+.plans-head h2 { font-size: 1.3rem; font-weight: 700; margin-bottom: 0.25rem; }
+.plans-head p { font-size: 0.88rem; color: var(--text-secondary); }
+
+.plan-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(215px, 1fr));
+  gap: 1rem;
+}
+
+/* Each plan is a real <button> so it is keyboard-focusable for free */
+.plan-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  text-align: left;
+  background-color: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 1.4rem 1.2rem 1.2rem;
+  color: var(--text-primary);
+  font-family: 'Inter', sans-serif;
+  cursor: pointer;
+  transition: border-color 0.25s ease, transform 0.25s ease, background-color 0.25s ease;
+}
+.plan-card:hover { border-color: var(--border-hover); transform: translateY(-4px); }
+
+/* The chosen plan gets a cream outline and a faint cream wash */
+.plan-card.is-selected {
+  border-color: var(--cream);
+  background-color: rgba(var(--cream-rgb), 0.05);
+}
+
+.plan-badge {
+  position: absolute;
+  top: -10px;
+  right: 1rem;
+  background-color: var(--tan);
+  color: #0B0B0B;
+  font-size: 0.66rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  padding: 0.28rem 0.6rem;
+  border-radius: 50px;
+}
+
+.plan-name {
+  font-family: 'Outfit', sans-serif;
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--text-secondary);
+}
+
+.plan-price {
+  font-family: 'Outfit', sans-serif;
+  font-size: 1.9rem;
+  font-weight: 800;
+  line-height: 1;
+}
+.plan-price small {
+  font-size: 0.8rem;
+  font-weight: 500;
+  color: var(--text-muted);
+  margin-left: 0.2rem;
+}
+
+.plan-features { list-style: none; display: flex; flex-direction: column; gap: 0.4rem; margin-top: 0.4rem; }
+.plan-features li {
+  position: relative;
+  padding-left: 1.25rem;
+  font-size: 0.83rem;
+  color: var(--text-secondary);
+  line-height: 1.4;
+}
+/* A CSS-drawn tick mark, so no icon library is needed here */
+.plan-features li::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0.32em;
+  width: 5px;
+  height: 9px;
+  border: solid var(--cream);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+
+/* "Selected" label only appears on the selected card */
+.plan-check {
+  margin-top: 0.6rem;
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--cream);
+  visibility: hidden;
+}
+.plan-card.is-selected .plan-check { visibility: visible; }
+
+.plans-note {
+  margin-top: 1rem;
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  line-height: 1.5;
+  border-left: 2px solid var(--border);
+  padding-left: 0.8rem;
+}
+
+/* ==================================================================
+   TOAST
+   ================================================================== */
+.toast {
+  position: fixed;
+  bottom: 1.5rem;
+  left: 50%;
+  transform: translate(-50%, 150%);
+  background-color: #17171a;
+  border: 1px solid var(--border-hover);
+  border-left: 3px solid var(--cream);
+  border-radius: var(--radius-md);
+  padding: 0.85rem 1.3rem;
+  font-size: 0.88rem;
+  font-weight: 500;
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.55);
+  transition: transform 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+  z-index: 100;
+  max-width: 90vw;
+}
+.toast.is-visible { transform: translate(-50%, 0); }
+.toast.is-error { border-left-color: var(--danger); }
+
+/* ==================================================================
+   RESPONSIVE
+   ================================================================== */
+@media (max-width: 900px) {
+  /* One column, artwork hidden - the form gets the whole screen */
+  .auth-layout { grid-template-columns: 1fr; }
+  .auth-visual { display: none; }
+  .auth-panel { max-height: none; padding: 2rem 1.25rem 3rem; gap: 2rem; }
+  .auth-card, .plans { max-width: 100%; }
+  .auth-title { font-size: 1.7rem; }
+}
+
+@media (max-width: 480px) {
+  .plan-grid { grid-template-columns: 1fr; }
+  .auth-panel { padding: 1.5rem 1rem 2.5rem; }
+}
+
+/* Some people set their operating system to reduce animation.
+   We honour that by switching every transition off. */
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; animation: none !important; }
+}

@@ -10,6 +10,7 @@ const EXERCISES = [
     difficulty: "Intermediate",
     description: "The bench press is a classic compound exercise that targets the pectorals, anterior deltoids, and triceps. It is a cornerstone for building upper-body strength and mass.",
     videoUrl: "https://videos.pexels.com/video-files/3125907/3125907-uhd_2560_1440_25fps.mp4", // generic fitness/gym clip
+    image: "assets/exercises/chest.jpg",
     commonMistakes: [
       "Bouncing the bar off the chest.",
       "Flaring the elbows out at a 90-degree angle (increases shoulder strain).",
@@ -25,6 +26,7 @@ const EXERCISES = [
     difficulty: "Intermediate",
     description: "This variation targets the upper portion of the pectoral muscles (clavicular head) along with the shoulders and triceps.",
     videoUrl: "https://videos.pexels.com/video-files/4761423/4761423-sd_500_960_25fps.mp4",
+    image: "assets/exercises/dumbbells.jpg",
     commonMistakes: [
       "Setting the incline angle too high (above 45 degrees shifts work to shoulders).",
       "Clashing the dumbbells together at the top, losing tension.",
@@ -40,6 +42,7 @@ const EXERCISES = [
     difficulty: "Beginner",
     description: "A fundamental bodyweight exercise that strengthens the chest, shoulders, arms, and core. Highly adaptable for all fitness levels.",
     videoUrl: "https://videos.pexels.com/video-files/5385834/5385834-sd_500_960_25fps.mp4",
+    image: "assets/exercises/bodyweight.jpg",
     commonMistakes: [
       "Sagging lower back or hips.",
       "Flaring elbows excessively.",
@@ -55,6 +58,7 @@ const EXERCISES = [
     difficulty: "Intermediate",
     description: "An isolation exercise that provides constant tension on the pectoral muscles throughout the entire range of motion, excellent for muscle definition.",
     videoUrl: "https://videos.pexels.com/video-files/4754025/4754025-sd_500_960_25fps.mp4",
+    image: "assets/exercises/chest.jpg",
     commonMistakes: [
       "Pressing the weight instead of flying (bending elbows too much).",
       "Using momentum/leaning forward excessively.",
@@ -70,6 +74,7 @@ const EXERCISES = [
     difficulty: "Advanced",
     description: "An elite upper-body pull exercise that heavily recruits the latissimus dorsi, rhomboids, trapezius, and biceps.",
     videoUrl: "https://videos.pexels.com/video-files/4753995/4753995-sd_500_960_25fps.mp4",
+    image: "assets/exercises/back.jpg",
     commonMistakes: [
       "Kipping or using leg swing to generate momentum.",
       "Not pulling high enough (chin should clear the bar).",
@@ -85,6 +90,7 @@ const EXERCISES = [
     difficulty: "Intermediate",
     description: "A powerful compound movement that targets the entire back, including the lats, traps, rhomboids, and lower back stabilizer muscles.",
     videoUrl: "https://videos.pexels.com/video-files/4761421/4761421-sd_500_960_25fps.mp4",
+    image: "assets/exercises/plates.jpg",
     commonMistakes: [
       "Rounding the lower back (extreme injury risk).",
       "Standing too upright, which turns it into a shrug.",
@@ -100,6 +106,7 @@ const EXERCISES = [
     difficulty: "Beginner",
     description: "A staple machine exercise designed to mimic the pull-up, specifically targeting the latissimus dorsi to create upper back width.",
     videoUrl: "https://videos.pexels.com/video-files/4754030/4754030-sd_500_960_25fps.mp4",
+    image: "assets/exercises/back.jpg",
     commonMistakes: [
       "Leaning back excessively and pulling with bodyweight.",
       "Pulling the bar down behind the neck (dangerous for rotator cuffs).",
@@ -115,6 +122,7 @@ const EXERCISES = [
     difficulty: "Beginner",
     description: "Allows for unilateral (one-sided) back training, helping to correct strength imbalances between sides while building thickness in the lats and traps.",
     videoUrl: "https://videos.pexels.com/video-files/4754020/4754020-sd_500_960_25fps.mp4",
+    image: "assets/exercises/dumbbells.jpg",
     commonMistakes: [
       "Rounding the spine.",
       "Rotating the torso to pull the weight higher.",
@@ -130,6 +138,7 @@ const EXERCISES = [
     difficulty: "Advanced",
     description: "Also known as the Military Press, this compound exercise builds massive shoulders, triceps, and upper chest, while demanding core stability.",
     videoUrl: "https://videos.pexels.com/video-files/4761427/4761427-sd_500_960_25fps.mp4",
+    image: "assets/exercises/shoulders.jpg",
     commonMistakes: [
       "Excessive arching of the lower back (leaning backward).",
       "Not locking out at the top or completing the full range of motion.",
@@ -145,6 +154,7 @@ const EXERCISES = [
     difficulty: "Beginner",
     description: "An isolation movement that targets the lateral (side) deltoid head, key to developing shoulder width and the classic 'V-taper' silhouette.",
     videoUrl: "https://videos.pexels.com/video-files/4754013/4754013-sd_500_960_25fps.mp4",
+    image: "assets/exercises/shoulders.jpg",
     commonMistakes: [
       "Shrugging the shoulders up (using the upper traps to swing the weight).",
       "Leading with the hands instead of the elbows (hands higher than elbows).",
@@ -160,6 +170,7 @@ const EXERCISES = [
     difficulty: "Intermediate",
     description: "Excellent for the rear delts, rotator cuffs, and upper back. It is critical for shoulder health, posture, and balancing chest-heavy workouts.",
     videoUrl: "https://videos.pexels.com/video-files/4754023/4754023-sd_500_960_25fps.mp4",
+    image: "assets/exercises/ropes.jpg",
     commonMistakes: [
       "Pulling toward the chest instead of the forehead/nose.",
       "Moving too fast and using momentum.",
@@ -175,6 +186,7 @@ const EXERCISES = [
     difficulty: "Beginner",
     description: "The classic mass builder for the biceps. It targets the short and long heads of the bicep brachii.",
     videoUrl: "https://videos.pexels.com/video-files/4754010/4754010-sd_500_960_25fps.mp4",
+    image: "assets/exercises/arms.jpg",
     commonMistakes: [
       "Swinging the hips to lift the bar.",
       "Letting the elbows drift forward too much (recruits shoulders).",
@@ -190,6 +202,7 @@ const EXERCISES = [
     difficulty: "Beginner",
     description: "By using a neutral grip (palms facing each other), this exercise targets the brachialis and brachioradialis, adding thickness to the arms.",
     videoUrl: "https://videos.pexels.com/video-files/4754029/4754029-sd_500_960_25fps.mp4",
+    image: "assets/exercises/dumbbells.jpg",
     commonMistakes: [
       "Swinging the weights.",
       "Tucking elbows backward.",
@@ -205,6 +218,7 @@ const EXERCISES = [
     difficulty: "Intermediate",
     description: "Specifically targets the long head of the triceps by stretching it in the overhead position, maximizing muscle growth.",
     videoUrl: "https://videos.pexels.com/video-files/4754021/4754021-sd_500_960_25fps.mp4",
+    image: "assets/exercises/arms.jpg",
     commonMistakes: [
       "Allowing elbows to flare outward excessively.",
       "Arching the lower back too much.",
@@ -220,6 +234,7 @@ const EXERCISES = [
     difficulty: "Beginner",
     description: "An isolation movement that targets the lateral and medial heads of the triceps. Excellent for achieving a deep burn and pump.",
     videoUrl: "https://videos.pexels.com/video-files/4754015/4754015-sd_500_960_25fps.mp4",
+    image: "assets/exercises/arms.jpg",
     commonMistakes: [
       "Letting the elbows flare out or move forward and backward.",
       "Leaning over the rope and using bodyweight to push down.",
@@ -235,6 +250,7 @@ const EXERCISES = [
     difficulty: "Advanced",
     description: "The 'King of Exercises' for lower body development. Targets the quadriceps, glutes, hamstrings, calves, and core stabilizers.",
     videoUrl: "https://videos.pexels.com/video-files/4325515/4325515-uhd_2732_1440_30fps.mp4",
+    image: "assets/exercises/legs.jpg",
     commonMistakes: [
       "Allowing knees to cave inward (valgus collapse).",
       "Heels lifting off the ground.",
@@ -250,6 +266,7 @@ const EXERCISES = [
     difficulty: "Intermediate",
     description: "A premier hip hinge movement focusing on the posterior chain, specifically targeting the hamstrings, gluteus maximus, and lower back.",
     videoUrl: "https://videos.pexels.com/video-files/4761793/4761793-sd_500_960_25fps.mp4",
+    image: "assets/exercises/barbell.jpg",
     commonMistakes: [
       "Bending the knees too much (turns it into a regular squat).",
       "Letting the bar drift away from the legs.",
@@ -265,6 +282,7 @@ const EXERCISES = [
     difficulty: "Beginner",
     description: "An isolation exercise that isolates the quadriceps, perfect for building muscular definition and targeted thigh strength.",
     videoUrl: "https://videos.pexels.com/video-files/4754024/4754024-sd_500_960_25fps.mp4",
+    image: "assets/exercises/legs.jpg",
     commonMistakes: [
       "Letting the weight plates slam at the bottom.",
       "Lifting hips off the seat.",
@@ -280,6 +298,7 @@ const EXERCISES = [
     difficulty: "Beginner",
     description: "Isolates the gastrocnemius muscle of the calves, essential for lower leg power, stability, and aesthetics.",
     videoUrl: "https://videos.pexels.com/video-files/4754022/4754022-sd_500_960_25fps.mp4",
+    image: "assets/exercises/plates.jpg",
     commonMistakes: [
       "Bouncing at the bottom (using Achilles tendon elasticity instead of muscle).",
       "Incomplete stretch or squeeze.",
@@ -295,6 +314,7 @@ const EXERCISES = [
     difficulty: "Advanced",
     description: "An exceptional core builder that targets the lower abdominals, obliques, and hip flexors, requiring grip and shoulder stability.",
     videoUrl: "https://videos.pexels.com/video-files/4753994/4753994-sd_500_960_25fps.mp4",
+    image: "assets/exercises/core.jpg",
     commonMistakes: [
       "Swinging the body to raise the legs.",
       "Failing to engage the abs (just using hip flexors).",
@@ -310,6 +330,7 @@ const EXERCISES = [
     difficulty: "Beginner",
     description: "The ultimate isometric core exercise. It builds deep abdominal strength, endurance, and full-body stability.",
     videoUrl: "https://videos.pexels.com/video-files/4754019/4754019-sd_500_960_25fps.mp4",
+    image: "assets/exercises/core.jpg",
     commonMistakes: [
       "Sinking the hips or raising them too high.",
       "Looking straight ahead, straining the neck.",
@@ -325,6 +346,7 @@ const EXERCISES = [
     difficulty: "Intermediate",
     description: "Targets the obliques and transverse abdominis. The rotational movement is excellent for athletic rotation and core strength.",
     videoUrl: "https://videos.pexels.com/video-files/4753993/4753993-sd_500_960_25fps.mp4",
+    image: "assets/exercises/core.jpg",
     commonMistakes: [
       "Moving only the arms, not rotating the shoulders.",
       "Rounding the lower back.",
@@ -340,6 +362,7 @@ const EXERCISES = [
     difficulty: "Beginner",
     description: "An essential cardiovascular workout that burns calories, improves lung capacity, and builds lower-body endurance.",
     videoUrl: "https://videos.pexels.com/video-files/3125916/3125916-uhd_2560_1440_25fps.mp4",
+    image: "assets/exercises/cardio.jpg",
     commonMistakes: [
       "Holding onto the side rails while running.",
       "Stomping heavily on heels.",
@@ -355,6 +378,7 @@ const EXERCISES = [
     difficulty: "Intermediate",
     description: "A high-intensity calorie burner that boosts coordination, calf strength, agility, and overall cardiovascular fitness.",
     videoUrl: "https://videos.pexels.com/video-files/5385817/5385817-sd_500_960_25fps.mp4",
+    image: "assets/exercises/hiit.jpg",
     commonMistakes: [
       "Jumping too high off the floor (should be minimal).",
       "Using whole arms to swing the rope instead of just wrists.",
@@ -370,6 +394,7 @@ const EXERCISES = [
     difficulty: "Intermediate",
     description: "A full-body explosive exercise that combines a squat, push-up, and vertical jump. Incredible for conditioning and calorie burning.",
     videoUrl: "https://videos.pexels.com/video-files/5385827/5385827-sd_500_960_25fps.mp4",
+    image: "assets/exercises/hiit.jpg",
     commonMistakes: [
       "Allowing the lower back to sag during the plank phase.",
       "Landing heavily on feet/joints.",

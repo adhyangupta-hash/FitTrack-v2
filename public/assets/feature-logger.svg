@@ -1,0 +1,71 @@
+<!-- Screenshot-style mockup of the Workout Logger.
+     Hand-drawn SVG so the landing page needs no external image files. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 420" width="640" height="420" role="img"
+     aria-label="Mockup of the FitTrack workout logger showing sets, reps and a running timer">
+  <defs>
+    <linearGradient id="lg-bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#17171c"/><stop offset="100%" stop-color="#0e0e11"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="640" height="420" rx="18" fill="url(#lg-bg)" stroke="#2a2a31"/>
+
+  <!-- window chrome -->
+  <g><circle cx="30" cy="28" r="5" fill="#ff5f57"/><circle cx="48" cy="28" r="5" fill="#febc2e"/><circle cx="66" cy="28" r="5" fill="#28c840"/></g>
+  <text x="94" y="33" fill="#6b7080" font-family="Inter,sans-serif" font-size="12">Workout Log &#8212; Push Day</text>
+
+  <!-- running timer pill -->
+  <rect x="452" y="16" width="164" height="26" rx="13" fill="#efe3cc" opacity="0.12"/>
+  <circle cx="470" cy="29" r="4" fill="#efe3cc"/>
+  <text x="482" y="34" fill="#efe3cc" font-family="Inter,sans-serif" font-size="12" font-weight="700">Recording 32:14</text>
+
+  <line x1="0" y1="56" x2="640" y2="56" stroke="#26262d"/>
+
+  <!-- exercise card 1 -->
+  <rect x="24" y="76" width="592" height="126" rx="14" fill="#1b1b21" stroke="#2c2c34"/>
+  <text x="44" y="104" fill="#ffffff" font-family="Inter,sans-serif" font-size="15" font-weight="700">Barbell Bench Press</text>
+  <text x="44" y="122" fill="#6b7080" font-family="Inter,sans-serif" font-size="11">Chest &#183; Barbell</text>
+
+  <!-- column headings -->
+  <g fill="#5b5f70" font-family="Inter,sans-serif" font-size="10" letter-spacing="1">
+    <text x="44" y="146">SET</text><text x="140" y="146">KG</text><text x="252" y="146">REPS</text><text x="380" y="146">DONE</text>
+  </g>
+
+  <!-- set rows -->
+  <g font-family="Inter,sans-serif" font-size="13" fill="#ffffff">
+    <text x="44" y="170">1</text>
+    <rect x="128" y="157" width="72" height="20" rx="6" fill="#26262e"/><text x="146" y="171">100</text>
+    <rect x="240" y="157" width="72" height="20" rx="6" fill="#26262e"/><text x="264" y="171">8</text>
+    <rect x="374" y="156" width="22" height="22" rx="7" fill="#efe3cc"/>
+    <path d="M380 167 l4 4 l8 -9" stroke="#0b0b0b" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+
+    <text x="44" y="196">2</text>
+    <rect x="128" y="183" width="72" height="20" rx="6" fill="#26262e"/><text x="146" y="197">105</text>
+    <rect x="240" y="183" width="72" height="20" rx="6" fill="#26262e"/><text x="264" y="197">6</text>
+    <rect x="374" y="182" width="22" height="22" rx="7" fill="none" stroke="#3a3a44" stroke-width="2"/>
+  </g>
+
+  <!-- exercise card 2 (collapsed) -->
+  <rect x="24" y="216" width="592" height="60" rx="14" fill="#1b1b21" stroke="#2c2c34"/>
+  <text x="44" y="244" fill="#ffffff" font-family="Inter,sans-serif" font-size="15" font-weight="700">Incline Dumbbell Press</text>
+  <text x="44" y="262" fill="#6b7080" font-family="Inter,sans-serif" font-size="11">3 sets planned</text>
+  <text x="576" y="252" fill="#6b7080" font-family="Inter,sans-serif" font-size="18">+</text>
+
+  <!-- summary strip -->
+  <g>
+    <rect x="24" y="294" width="186" height="72" rx="14" fill="#1b1b21" stroke="#2c2c34"/>
+    <text x="44" y="322" fill="#6b7080" font-family="Inter,sans-serif" font-size="11">TOTAL SETS</text>
+    <text x="44" y="350" fill="#efe3cc" font-family="Outfit,sans-serif" font-size="24" font-weight="800">14</text>
+
+    <rect x="227" y="294" width="186" height="72" rx="14" fill="#1b1b21" stroke="#2c2c34"/>
+    <text x="247" y="322" fill="#6b7080" font-family="Inter,sans-serif" font-size="11">TOTAL REPS</text>
+    <text x="247" y="350" fill="#ffffff" font-family="Outfit,sans-serif" font-size="24" font-weight="800">96</text>
+
+    <rect x="430" y="294" width="186" height="72" rx="14" fill="#1b1b21" stroke="#2c2c34"/>
+    <text x="450" y="322" fill="#6b7080" font-family="Inter,sans-serif" font-size="11">VOLUME</text>
+    <text x="450" y="350" fill="#c9a87c" font-family="Outfit,sans-serif" font-size="24" font-weight="800">7,240 kg</text>
+  </g>
+
+  <!-- primary action -->
+  <rect x="24" y="382" width="592" height="16" rx="8" fill="#efe3cc" opacity="0.1"/>
+</svg>

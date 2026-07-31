@@ -1,0 +1,10 @@
+# Node dependencies - reinstalled with "npm install", never committed
+node_modules/
+
+# The SQLite database is created automatically on first run and holds
+# real account data, so it should not be pushed to GitHub.
+fittrack.db
+
+# OS / editor noise
+.DS_Store
+Thumbs.db
