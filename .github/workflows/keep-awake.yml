@@ -26,9 +26,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 3
     env:
-      # Filled in once the new site exists on Render. While it is empty the
-      # job does nothing, so no other site is kept awake by mistake.
-      SITE_URL: ""
+      SITE_URL: https://fittrack-v2.onrender.com
     steps:
       - name: Visit the health check page
         run: |

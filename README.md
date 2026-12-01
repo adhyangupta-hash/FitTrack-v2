@@ -4,6 +4,8 @@ An all-in-one fitness web app: log your workouts, learn exercises from short vid
 demonstrations, track your food and water, watch your progress on charts, and ask
 a built-in coach for suggestions.
 
+**Live site:** https://fittrack-v2.onrender.com
+
 The app is a marketing landing page, a real login/sign-up system backed by a small
 local database, and a personal dashboard behind that login.
 
