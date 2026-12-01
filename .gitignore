@@ -1,6 +1,12 @@
 # Node dependencies - reinstalled with "npm install", never committed
 node_modules/
 
+# Local Node.js binary used when system Node is not installed
+.node/
+
+# Local tunnel tools and SSH host keys
+.tools/
+
 # The SQLite database is created automatically on first run and holds
 # real account data, so it should not be pushed to GitHub.
 fittrack.db
@@ -8,3 +14,13 @@ fittrack.db
 # OS / editor noise
 .DS_Store
 Thumbs.db
+
+# Private settings such as the AI API key - never upload these
+.env
+
+# The random secret used to sign login tokens on your own computer
+# (the live site uses the JWT_SECRET setting on Render instead)
+.jwt-secret
+
+# Mac double-click helpers (Start / Upload) - only useful on this computer
+*.command

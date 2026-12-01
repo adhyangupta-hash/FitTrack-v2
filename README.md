@@ -1,6 +1,6 @@
 # FitTrack
 
-An all-in-one fitness web app: log your workouts, learn exercises from HD video
+An all-in-one fitness web app: log your workouts, learn exercises from short video
 demonstrations, track your food and water, watch your progress on charts, and ask
 a built-in coach for suggestions.
 
@@ -9,6 +9,47 @@ local database, and a personal dashboard behind that login.
 
 Built as a Class 12 computer science project. Every file is plain HTML, CSS,
 JavaScript and Node — no frameworks, no build step, no bundler.
+
+## What's new in version 2
+
+- **Exercise videos** — every exercise plays a short, silent loop of just the movement,
+  taken from a YouTube demonstration of that exact exercise.
+- **AI Coach** — answers any question using a real AI model (Groq's free tier by default),
+  knows your profile and recent workouts, and can load a suggested workout for you.
+- **Your data follows you** — workouts, meals and settings are saved to your account,
+  so they are the same on every device.
+- **Install it like an app** — "Add to Home Screen" on a phone or "Install" on a computer
+  (`manifest.webmanifest`, `sw.js`).
+- **Security** — the login secret is no longer written in the code, wrong-password
+  attempts are limited (`rateLimit.js`), and all packages are up to date (`npm audit`: 0 issues).
+- **Always awake** — a GitHub Actions job (`.github/workflows/keep-awake.yml`) pings the live
+  site every 5 minutes so visitors never wait for it to wake up.
+
+### Added in version 2.1 (`public/js/features.js`)
+
+- **First-login setup** — a short popup asks for age, height, weight, goal and activity
+  level, then works out a daily calorie target (Mifflin-St Jeor equation), macros and a
+  water target. No more invented profile or made-up weight history.
+- **Targets from your profile** — protein comes from bodyweight and goal, fat is about a
+  quarter of calories, carbs fill the rest. Shown on the Dashboard, Nutrition page and
+  Profile page, and given to the AI coach.
+- **Edit or delete past workouts** — click any entry in Recent History (or a workout name
+  in the 7-day strip) to change its sets, name, date or length, or delete it.
+- **Smarter set logging** — each exercise starts with what you did last time and shows a
+  "Last time" line. Bodyweight exercises start at 0 extra kg, and the plank, treadmill and
+  jump rope are logged in seconds.
+- **Personal records** — finishing a workout that beats a previous best shows a trophy
+  popup. Each exercise's popup in the Library shows your best set, last session and a
+  progress chart.
+- **Editable goals** — add, edit or remove goals for bodyweight, workouts per week, daily
+  water or a target lift. Progress is worked out live from your logs.
+- **Quick add foods** — about 40 common Indian and everyday foods with approximate values
+  per serving, searchable, with a servings picker.
+- **Honest plan label** — the sidebar shows "Free plan" or "Pro plan (demo)" with no
+  countdown, because nothing is ever locked or charged.
+
+Settings live in a `.env` file (copy `.env.example`); on Render they go under **Environment**:
+`GROQ_API_KEY`, `JWT_SECRET`, `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN`.
 
 ---
 
@@ -110,8 +151,8 @@ Changing one line in `:root` restyles the entire application. The light theme is
 the same variables with dark values, inside a `:root[data-theme="light"]` block.
 
 **Back end**
-- Node.js with Express — serves the site and four API routes
-- SQLite through `better-sqlite3` — a single file, `fittrack.db`, holding the accounts
+- Node.js with Express — serves the site and the API routes
+- SQLite through `@libsql/client` — the local file `fittrack.db`, or a Turso cloud database on the live site
 - `bcryptjs` — scrambles passwords before they are stored
 - `jsonwebtoken` — issues the token that proves someone has logged in
 
@@ -140,6 +181,7 @@ FitTrack/
     │   ├── landing.js    Scroll animations, counters, carousel
     │   ├── auth.js       Validation, plan selection, calls to /api/signup and /api/login
     │   ├── app.js        The whole dashboard application
+    │   ├── features.js   Setup, targets, records, goals, history editor, quick foods
     │   └── exercises.js  The 25-exercise database
     └── assets/
         ├── exercises/    14 real gym photographs (jpg)
@@ -161,7 +203,7 @@ npm install
 npm start
 ```
 
-Then open **http://localhost:3000**.
+Then open **http://localhost:3001** (FitTrack-v2 uses port 3001).
 
 The first run creates `fittrack.db` by itself; there is no database to set up by hand.
 
@@ -300,9 +342,11 @@ someone could use the login form to work out which email addresses have accounts
 
 ## Where the data lives
 
-There are deliberately two separate stores.
-
-**The SQLite database (`fittrack.db`) — accounts only.**
+**The database — accounts and everyone's app data.**
+On your own computer this is the file `fittrack.db`. On the live site it is a free
+[Turso](https://turso.tech) cloud database, because the free Render server forgets
+every file it wrote when it restarts or sleeps. Both speak SQLite, and `db.js` picks
+one automatically: Turso if `TURSO_DATABASE_URL` is set, the local file otherwise.
 
 ```sql
 CREATE TABLE users (
@@ -314,20 +358,25 @@ CREATE TABLE users (
   trial_ends_at TEXT,
   created_at    TEXT    NOT NULL
 );
+
+CREATE TABLE user_data (            -- one row per account
+  user_id    INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  data       TEXT    NOT NULL,     -- workouts, meals, goals, saved videos... as JSON
+  updated_at TEXT    NOT NULL
+);
 ```
 
-The `UNIQUE` on `email` means SQLite itself refuses a second account with the same
-address — a safety net underneath the JavaScript check.
+The `UNIQUE` on `email` means the database itself refuses a second account with the
+same address — a safety net underneath the JavaScript check.
 
 Every query uses `?` placeholders rather than gluing strings together, which is
 what protects against **SQL injection**.
 
-**localStorage — all of your fitness data.**
-Workouts, meals, water, bodyweight, saved videos, badges and your theme choice all
-stay in your own browser under the key `fittrack_pro_state`. None of it is uploaded.
-
-This is why the app still works if the server goes down mid-session: `app.js` falls
-back to the profile it cached last time rather than throwing you out.
+**Syncing between devices.** Every change is written to the browser's localStorage
+straight away (so the app keeps working offline) and uploaded to the account about
+1.5 seconds later with `PUT /api/data`. Opening the app on another phone or laptop
+downloads the same data with `GET /api/data`. If a device was offline, its unsaved
+changes are uploaded as soon as it reconnects.
 
 ---
 
@@ -336,13 +385,14 @@ back to the profile it cached last time rather than throwing you out.
 **The subscription plans are a demonstration. No payment is processed, and no
 payment gateway is connected to this project.**
 
-Picking Free Trial, Pro or Elite writes that word into the `plan` column next to
+Picking Free, Pro or Elite writes that word into the `plan` column next to
 your account. That is the entire effect. The prices shown (₹0 / ₹299 / ₹599) are
 decoration for the interface — nothing is charged, no card details are ever asked
 for, and no billing service is involved.
 
-Signing up also stamps a date seven days ahead into `trial_ends_at`, which is what
-produces the "Free Trial — 5 days left" badge in the sidebar.
+Because nothing is ever locked, the sidebar simply shows "Free plan" or "Pro plan (demo)".
+(The server still stores a `trial_ends_at` date from the first version, but the app no
+longer uses it.)
 
 ---
 
@@ -446,27 +496,25 @@ It is a single file with no server to install or configure. `npm install && npm 
 sets the whole thing up, which suits a project that has to run on someone else's
 machine during an assessment.
 
-**Why is `better-sqlite3` synchronous — isn't that bad?**
-Normally Node avoids blocking, but SQLite reads from a local file in microseconds,
-and being synchronous removes every callback and promise from the database code.
-For a project this size, code you can read out loud is worth more than the
-microseconds saved.
+**Why are the database functions `async`?**
+On the live site the database is on the internet (Turso), so every query takes a
+moment. `async`/`await` lets the server wait for the answer without freezing, so
+other visitors are still served in the meantime.
 
-**Why keep the workout data in localStorage instead of the database?**
-It was already there and it works. Moving it to the server would mean a table and
-a set of routes for every feature, which is a lot of code that teaches the same
-lesson twice. Splitting it this way demonstrates both approaches: server-side
-storage for the thing that must be private (accounts), browser storage for the
-thing that only concerns one person.
+**Why save workout data to the account instead of only localStorage?**
+localStorage belongs to one browser, so a workout logged on a phone never appeared
+on a laptop. Saving it to the account fixes that, while the localStorage copy is
+kept as a cache so the app still works offline.
 
 **What happens if two people sign up with the same email at the same moment?**
 The JavaScript check might let both through, but the `UNIQUE` constraint on the
 column means SQLite rejects the second insert. The database is the final word.
 
-**Why is `JWT_SECRET` written in plain sight in `server.js`?**
-Because this is a school project. In real software it would come from an
-environment variable that never enters the source code, since anyone who knows the
-secret can forge tokens.
+**Where is the JWT secret kept?**
+Not in the code — the code is public on GitHub, and anyone who knew the secret could
+make a login token for any account. On the live site it comes from the `JWT_SECRET`
+setting on Render. On your own computer a long random secret is generated the first
+time the server starts and kept in `.jwt-secret`, which `.gitignore` keeps off GitHub.
 
 **What are the CSS variables for?**
 Every colour in the app is defined once at the top of the stylesheet. The light

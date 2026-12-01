@@ -6,6 +6,14 @@
   <title>Log In or Sign Up | FitTrack</title>
   <meta name="description" content="Create your free FitTrack account and start logging workouts, meals and progress today.">
   <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+  <!-- Installable app (PWA): app name, icons and colours for "Add to Home Screen" -->
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="theme-color" content="#0B0B0B">
+  <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="FitTrack">
   <link rel="stylesheet" href="css/auth.css">
 </head>
 <body>
@@ -155,8 +163,8 @@
 
           <!-- data-plan is what auth.js reads and sends to the server -->
           <button type="button" class="plan-card is-selected" data-plan="trial">
-            <span class="plan-name">Free Trial</span>
-            <span class="plan-price">&#8377;0<small>/7 days</small></span>
+            <span class="plan-name">Free</span>
+            <span class="plan-price">&#8377;0<small>/forever</small></span>
             <ul class="plan-features">
               <li>Full workout logger</li>
               <li>All 25+ exercises</li>
@@ -171,7 +179,7 @@
             <span class="plan-name">Pro</span>
             <span class="plan-price">&#8377;299<small>/month</small></span>
             <ul class="plan-features">
-              <li>Everything in Free Trial</li>
+              <li>Everything in Free</li>
               <li>Custom program builder</li>
               <li>AI coach conversations</li>
               <li>Export your data to CSV</li>
@@ -206,5 +214,6 @@
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
   <script src="js/auth.js"></script>
+  <script src="js/pwa.js" defer></script>
 </body>
 </html>

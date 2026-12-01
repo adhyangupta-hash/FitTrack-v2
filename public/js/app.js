@@ -2,12 +2,13 @@
 
 // Global State Object
 // ------------------------------------------------------------------
-// Everything below is the user's own fitness data and it lives entirely
-// in the browser's localStorage. The server never sees any of it - the
-// server's only job in this project is checking who you are.
-// (Account details such as name, email and plan come from the database
-//  instead, and are held in the separate `currentUser` variable further
-//  down this file.)
+// Everything below is the user's own fitness data. It is saved to their
+// account on the server (so it is the same on every phone and laptop
+// they log in from), with a copy kept in this browser's localStorage so
+// the app still works if the internet drops for a moment. See
+// "SAVING & LOADING THE USER'S DATA" below for how the two stay in step.
+// (Account details such as name, email and plan are held in the separate
+//  `currentUser` variable further down this file.)
 // ------------------------------------------------------------------
 let state = {
   profile: {
@@ -106,8 +107,9 @@ document.addEventListener("DOMContentLoaded", async () => {
   //  content while step 1 is still waiting for the server.)
   document.getElementById("app-container").style.display = "flex";
 
-  // STEP 3: load their saved fitness data out of localStorage.
-  loadStateFromLocalStorage();
+  // STEP 3: load their saved fitness data from their account
+  // (or from this browser's copy if the server cannot be reached).
+  await loadUserState();
   initializeDefaultData();
   lucide.createIcons();
 
@@ -128,33 +130,186 @@ document.addEventListener("DOMContentLoaded", async () => {
   const startingTab = window.location.hash.replace("#", "") || "dashboard";
   switchTab(startingTab);
 
+  // First visit (or an account from before this version): ask for the
+  // real profile numbers once.
+  maybeShowSetup();
+
   // STEP 7: if a workout was running when the page was last closed,
   // pick its timer back up where it left off.
   resumeActiveWorkoutTimerIfRunning();
 });
 
 // ==============================================
-// LOCAL STORAGE & INITIAL SEEDS
+// SAVING & LOADING THE USER'S DATA
 // ==============================================
-function loadStateFromLocalStorage() {
-  const local = localStorage.getItem("fittrack_pro_state");
-  if (local) {
-    try {
-      state = JSON.parse(local);
-    } catch (e) {
-      console.error("Error loading localStorage state:", e);
-    }
+// Two copies of the user's data are kept:
+//   1. On the server, in their account - the main copy, which follows
+//      them to every device they log in from.
+//   2. In this browser's localStorage - a quick local copy that also lets
+//      the app keep working if the internet drops for a moment.
+//
+// Every change is written to localStorage straight away and marked
+// "dirty" (not yet uploaded). About 1.5 seconds later all changes made
+// in the meantime are uploaded together with PUT /api/data, and the mark
+// is cleared. If the upload fails (offline), the mark stays, and we try
+// again when the connection comes back, or the next time the app opens.
+//
+// When the app opens we ask the server for the saved copy. Which copy wins?
+//   - This device has changes it never managed to upload -> this device's copy
+//     (it is newer), and we upload it.
+//   - Otherwise, if the account has data                -> the account's copy.
+//   - The account has no data yet (first time)          -> this device's copy,
+//     which is then uploaded, so nothing logged before this update is lost.
+//
+// Each account gets its own localStorage keys, so two people sharing a
+// computer never see each other's workouts.
+// ==============================================
+const LEGACY_STATE_KEY = "fittrack_pro_state"; // where older versions kept everything
+const SYNC_DELAY_MS = 1500;
+let syncTimer = null;        // the upload waiting to happen
+let syncInFlight = false;    // an upload is on its way right now
+let syncAgain = false;       // more changes arrived during that upload
+let syncWarningShown = false;
+
+function stateKey() { return "fittrack_state_" + currentUser.id; }
+function metaKey()  { return "fittrack_state_meta_" + currentUser.id; }
+
+function readMeta() {
+  try { return JSON.parse(localStorage.getItem(metaKey())) || {}; }
+  catch (e) { return {}; }
+}
+function writeMeta(meta) {
+  localStorage.setItem(metaKey(), JSON.stringify(meta));
+}
+
+function authHeaders() {
+  return { Authorization: "Bearer " + localStorage.getItem(TOKEN_KEY) };
+}
+
+// This browser's copy for the logged-in user, or (once only) the copy
+// saved by an older version of FitTrack before data went to accounts.
+function readLocalCopy() {
+  let raw = localStorage.getItem(stateKey());
+  let fromOldVersion = false;
+  if (!raw) {
+    raw = localStorage.getItem(LEGACY_STATE_KEY);
+    fromOldVersion = Boolean(raw);
+  }
+  if (!raw) return null;
+  try {
+    return { data: JSON.parse(raw), fromOldVersion };
+  } catch (e) {
+    console.error("This browser's saved copy is damaged, ignoring it.", e);
+    return null;
   }
 }
 
-function saveStateToLocalStorage() {
-  localStorage.setItem("fittrack_pro_state", JSON.stringify(state));
+// Write `state` into localStorage. dirty = "the server has not got this yet".
+function writeLocalCopy(dirty) {
+  localStorage.setItem(stateKey(), JSON.stringify(state));
+  const meta = readMeta();
+  meta.dirty = dirty;
+  meta.changedAt = Date.now();
+  writeMeta(meta);
 }
+
+async function loadUserState() {
+  const local = readLocalCopy();
+  const localIsUnsaved = Boolean(local && (readMeta().dirty || local.fromOldVersion));
+
+  let server = null; // stays null if the server cannot be reached
+  try {
+    const response = await fetch("/api/data", { headers: authHeaders() });
+    if (response.ok) server = await response.json();
+  } catch (err) {
+    console.warn("Could not reach the server - using this device's copy for now.", err);
+  }
+
+  if (server && server.data && !localIsUnsaved) {
+    // Normal case: the account's copy is the newest.
+    state = server.data;
+    writeLocalCopy(false);
+  } else if (local) {
+    // This device has something newer (or the server is unreachable).
+    state = local.data;
+    writeLocalCopy(true);
+    if (server) pushStateToServer();
+  }
+  // (If there is no copy anywhere, the default `state` above is used.)
+
+  // The old shared key has now been moved into this account - remove it
+  // so the next person to log in on this browser does not inherit it.
+  if (local && local.fromOldVersion) localStorage.removeItem(LEGACY_STATE_KEY);
+}
+
+// Called after every change all over the app (the name is kept from the
+// older version, where it only saved to localStorage).
+function saveStateToLocalStorage() {
+  writeLocalCopy(true);
+  scheduleSync();
+}
+
+// Batch changes: upload once, SYNC_DELAY_MS after the first new change.
+function scheduleSync(delay = SYNC_DELAY_MS) {
+  if (syncTimer) return;
+  syncTimer = setTimeout(() => pushStateToServer(), delay);
+}
+
+async function pushStateToServer({ keepalive = false } = {}) {
+  clearTimeout(syncTimer);
+  syncTimer = null;
+  if (syncInFlight) { syncAgain = true; return; }
+  syncInFlight = true;
+
+  const changedAt = readMeta().changedAt;
+  const body = JSON.stringify({ data: state });
+  try {
+    const response = await fetch("/api/data", {
+      method: "PUT",
+      headers: { ...authHeaders(), "Content-Type": "application/json" },
+      body,
+      // keepalive lets the upload finish even if the tab is being closed
+      // (browsers only allow it for small requests).
+      keepalive: keepalive && body.length < 60000
+    });
+    if (response.ok) {
+      // Only clear "dirty" if nothing else changed while we were uploading.
+      const meta = readMeta();
+      if (meta.changedAt === changedAt) { meta.dirty = false; writeMeta(meta); }
+    } else if (response.status === 401) {
+      // Login expired: keep the changes marked unsaved and ask the user to
+      // log in again - they will be uploaded straight after.
+      redirectToLogin();
+    } else {
+      throw new Error("Server replied " + response.status);
+    }
+  } catch (err) {
+    console.warn("Could not save to your account yet, will retry.", err);
+    if (!syncWarningShown && typeof showToast === "function") {
+      showToast("Saved on this device. It will sync to your account when you're back online.", "chalk");
+      syncWarningShown = true;
+    }
+    setTimeout(() => { if (readMeta().dirty) scheduleSync(0); }, 30000);
+  } finally {
+    syncInFlight = false;
+    if (syncAgain) { syncAgain = false; scheduleSync(0); }
+  }
+}
+
+// Back online, or the tab is being hidden/closed: upload anything unsaved.
+window.addEventListener("online", () => {
+  if (currentUser && readMeta().dirty) pushStateToServer();
+});
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "hidden" && currentUser && readMeta().dirty) {
+    pushStateToServer({ keepalive: true });
+  }
+});
 
 function initializeDefaultData() {
   // --- Backfill any keys that are missing ---------------------------
   // Someone who used an older version of FitTrack has a saved state that
-  // does not contain the newer keys. loadStateFromLocalStorage replaces
+  // does not contain the newer keys. loadUserState replaces
   // our whole `state` object with theirs, so without these three lines
   // the new features would crash on "cannot read property of undefined".
   if (!state.likedVideos) state.likedVideos = [];
@@ -162,40 +317,14 @@ function initializeDefaultData() {
   if (!state.theme) state.theme = "dark";
   if (!state.savedVideos) state.savedVideos = [];
 
-  // Setup default goals if empty
-  if (!state.goals || state.goals.length === 0) {
-    state.goals = [
-      { id: "goal-weight", type: "Weight", title: "Reach Target Bodyweight", target: 70.0, current: state.profile.weight, unit: "kg", completed: false, dateCreated: getTodayDateString() },
-      { id: "goal-frequency", type: "Consistency", title: "Complete Workouts Weekly", target: 4, current: 0, unit: "sessions", completed: false, dateCreated: getTodayDateString() },
-      { id: "goal-hydration", type: "Hydration", title: "Drink Daily Water Target", target: 2000, current: 0, unit: "ml", completed: false, dateCreated: getTodayDateString() }
-    ];
-  }
-  
-  // Setup initial weight logs if empty
-  if (!state.weightLogs || state.weightLogs.length === 0) {
-    // Generate some mock history for the chart
-    const today = new Date();
-    state.weightLogs = [];
-    // Counting down to 1, NOT to 0. When this loop reached 0 it produced
-    // an entry dated today, and the line after the loop then added a
-    // second one for today as well - so a brand new account started with
-    // two conflicting weigh-ins on the same date.
-    for (let i = 6; i >= 1; i--) {
-      const d = new Date();
-      d.setDate(today.getDate() - i * 4);
-      state.weightLogs.push({
-        date: d.toISOString().split("T")[0],
-        weight: (state.profile.weight - (i * 0.4) + (Math.random() * 0.3)).toFixed(1),
-        // seeded: true marks this as demonstration data that the app
-        // invented, not something the user typed in. The achievement
-        // badges ignore seeded rows, otherwise you would be handed the
-        // "Tracking Everything" badge before doing anything at all.
-        seeded: true
-      });
-    }
-    // ensure latest matches profile weight
-    state.weightLogs.push({ date: getTodayDateString(), weight: state.profile.weight, seeded: true });
-  }
+  // Goals and weigh-ins start empty. The first-login setup popup
+  // (maybeShowSetup in features.js) fills them from the user's real
+  // numbers, instead of the invented history older versions created.
+  if (!state.goals) state.goals = [];
+  if (!state.weightLogs) state.weightLogs = [];
+  if (!state.workouts) state.workouts = [];
+  if (!state.profile.waterTarget) state.profile.waterTarget = 2000;
+  repairWorkoutLogs();
 
   // Setup today's nutrition log if empty
   const todayStr = getTodayDateString();
@@ -283,10 +412,11 @@ function renderDashboardView() {
   document.getElementById("dash-calories-val").textContent = Math.round(nutLog.calories);
   document.getElementById("dash-calories-target").textContent = state.profile.calorieTarget;
   
-  // Mini Macros
-  document.getElementById("dash-protein-val").textContent = `${Math.round(nutLog.protein)} / 150g`;
-  document.getElementById("dash-carbs-val").textContent = `${Math.round(nutLog.carbs)} / 200g`;
-  document.getElementById("dash-fats-val").textContent = `${Math.round(nutLog.fats)} / 65g`;
+  // Mini Macros - targets worked out from the profile (features.js)
+  const macros = getMacroTargets();
+  document.getElementById("dash-protein-val").textContent = `${Math.round(nutLog.protein)} / ${macros.protein}g`;
+  document.getElementById("dash-carbs-val").textContent = `${Math.round(nutLog.carbs)} / ${macros.carbs}g`;
+  document.getElementById("dash-fats-val").textContent = `${Math.round(nutLog.fats)} / ${macros.fats}g`;
 
   // Streak & Workouts count
   const streak = calculateStreak();
@@ -294,7 +424,7 @@ function renderDashboardView() {
   // The flame animation only runs when there is actually a streak alive.
   document.getElementById("dash-streak-flame").classList.toggle("is-burning", streak > 0);
 
-  document.getElementById("dash-water-val").textContent = `${(nutLog.water / 250).toFixed(0)} / 8 cups`;
+  document.getElementById("dash-water-val").textContent = `${Math.floor(nutLog.water / 250)} / ${Math.ceil(getWaterTarget() / 250)} cups`;
   document.getElementById("dash-total-workouts-val").textContent = `${state.workouts.length} Completed`;
 
   // The interactive dashboard blocks. Every one of these reads the same
@@ -325,34 +455,8 @@ function renderDashboardView() {
     renderDashboardRecommendations();
   }
 
-  // Dashboard Goal progress list
-  const goalsContainer = document.getElementById("dash-goals-container");
-  goalsContainer.innerHTML = "";
-  
-  // Sync goal current progress values dynamically
-  state.goals.forEach(goal => {
-    if (goal.type === "Hydration") goal.current = nutLog.water;
-    if (goal.type === "Consistency") goal.current = getWeeklyWorkoutCount();
-  });
-  
-  state.goals.forEach(goal => {
-    const pct = Math.min(Math.round((goal.current / goal.target) * 100), 100);
-    const item = document.createElement("div");
-    item.className = "goal-card-item";
-    item.innerHTML = `
-      <div class="goal-header-row">
-        <div style="display:flex; align-items:center; gap:0.5rem">
-          <i data-lucide="${goal.type === 'Weight' ? 'scale' : goal.type === 'Hydration' ? 'droplet' : 'calendar'}" style="width:18px; height:18px; color:var(--chalk)"></i>
-          <span class="goal-title-lbl">${goal.title}</span>
-        </div>
-        <span class="goal-percent-lbl">${pct}% (${goal.current}/${goal.target} ${goal.unit})</span>
-      </div>
-      <div class="goal-progress-bar-outer">
-        <div class="goal-progress-bar-inner" style="width: ${pct}%"></div>
-      </div>
-    `;
-    goalsContainer.appendChild(item);
-  });
+  // Dashboard goals - progress is worked out live from the logs
+  renderGoals();
 
   // Populate recommended tutorials on dashboard (Chest/Back/HIIT mix)
   const dashboardVids = document.getElementById("dash-recommended-videos");
@@ -463,32 +567,37 @@ function renderRecentHistoryLogs() {
     list.innerHTML = `<p style="font-size: 0.85rem; color: var(--text-muted); text-align: center; padding: 1rem 0;">No workouts logged yet.</p>`;
     return;
   }
-  
-  // Sort reverse chronological
-  const sorted = [...state.workouts].sort((a,b) => new Date(b.startTime) - new Date(a.startTime)).slice(0, 4);
-  sorted.forEach(w => {
-    const div = document.createElement("div");
-    div.style.padding = "0.75rem 1rem";
-    div.style.backgroundColor = "rgba(255,255,255,0.02)";
-    div.style.border = "1px solid var(--border-color)";
-    div.style.borderRadius = "var(--border-radius-md)";
-    div.style.display = "flex";
-    div.style.justifyContent = "space-between";
-    div.style.alignItems = "center";
-    
-    const dStr = new Date(w.startTime).toLocaleDateString(undefined, {month: "short", day: "numeric"});
-    div.innerHTML = `
+
+  // Newest first. Click any entry to view, edit or delete it.
+  const sorted = workoutsNewestFirst();
+  const shown = showAllHistory ? sorted : sorted.slice(0, 5);
+  shown.forEach(w => {
+    const totals = workoutTotals(w);
+    const item = document.createElement("button");
+    item.type = "button";
+    item.className = "history-item";
+    item.onclick = () => openWorkoutHistory(w.id);
+    item.innerHTML = `
       <div>
-        <h4 style="font-size: 0.95rem;">${w.name}</h4>
-        <span style="font-size: 0.75rem; color: var(--text-secondary);">${dStr} • ${Math.round(w.duration / 60)} mins</span>
+        <h4>${escapeHtml(w.name || "Workout")}</h4>
+        <span class="history-item-sub">${prettyDate(w.dateStr)} &bull; ${Math.round((w.duration || 0) / 60)} mins${(w.prs && w.prs.length) ? " &bull; 🏆 PR" : ""}</span>
       </div>
-      <div style="font-size: 0.8rem; font-weight: 700; color: var(--cream); text-align: right;">
-        <div>${w.totalVolume} kg</div>
-        <div style="font-size:0.7rem; color: var(--text-muted)">${w.totalSets} sets</div>
+      <div class="history-item-stats">
+        <div>${totals.volume.toLocaleString()} kg</div>
+        <div class="history-item-sets">${totals.sets} sets</div>
       </div>
     `;
-    list.appendChild(div);
+    list.appendChild(item);
   });
+
+  if (sorted.length > 5) {
+    const more = document.createElement("button");
+    more.type = "button";
+    more.className = "link-btn history-more";
+    more.textContent = showAllHistory ? "Show fewer" : `Show all ${sorted.length} workouts`;
+    more.onclick = toggleAllHistory;
+    list.appendChild(more);
+  }
 }
 
 function renderActiveWorkoutPanel() {
@@ -512,20 +621,16 @@ function renderActiveWorkoutPanel() {
   state.activeWorkout.exercises.forEach((ex, exIndex) => {
     const card = document.createElement("div");
     card.className = "log-exercise-item";
+    // Weighted, bodyweight or timed - decides which boxes each set has.
+    const kind = exerciseKind(ex.id);
     
     let setsHTML = "";
     ex.sets.forEach((set, setIndex) => {
+      const handler = field => `onchange="updateActiveSetVal(${exIndex}, ${setIndex}, '${field}', this.value)"`;
       setsHTML += `
         <tr class="set-row ${set.completed ? 'completed' : ''}">
           <td style="font-weight:700; color:var(--text-secondary); width: 40px;">${setIndex + 1}</td>
-          <td>
-            <input type="number" class="set-input" value="${set.weight}" placeholder="kg" 
-                   onchange="updateActiveSetVal(${exIndex}, ${setIndex}, 'weight', this.value)">
-          </td>
-          <td>
-            <input type="number" class="set-input" value="${set.reps}" placeholder="reps" 
-                   onchange="updateActiveSetVal(${exIndex}, ${setIndex}, 'reps', this.value)">
-          </td>
+          ${setInputsHtml(kind, set, handler)}
           <td style="width: 50px;">
             <div class="set-checkbox ${set.completed ? 'checked' : ''}" 
                  onclick="toggleSetCompleted(${exIndex}, ${setIndex})">
@@ -553,15 +658,10 @@ function renderActiveWorkoutPanel() {
           Remove Exercise
         </button>
       </div>
+      <p class="last-time-hint">${escapeHtml(lastTimeHint(ex.id))}</p>
       <table class="log-sets-table">
         <thead>
-          <tr>
-            <th>Set</th>
-            <th>Weight (kg)</th>
-            <th>Reps</th>
-            <th>Done</th>
-            <th></th>
-          </tr>
+          <tr>${setTableHeadings(kind)}</tr>
         </thead>
         <tbody>
           ${setsHTML}
@@ -607,13 +707,15 @@ function populateExerciseLibrary() {
     card.className = "card exercise-card";
     card.onclick = () => openExerciseDetailsModal(ex.id);
     
-    // ex.image is a real photograph stored in assets/exercises/.
+    // The photo is a still from the exercise's own YouTube demonstration,
+    // so it always shows that exact exercise. If it cannot load, onerror
+    // falls back to our local photo in assets/exercises/.
     // loading="lazy" tells the browser not to download a picture until it
     // is close to being scrolled into view, which keeps the page quick
     // even though there are 25 of them.
     card.innerHTML = `
       <div class="ex-card-photo">
-        <img src="${ex.image}" alt="${ex.name}" loading="lazy">
+        <img src="https://i.ytimg.com/vi/${ex.youtubeId}/hqdefault.jpg" alt="${ex.name}" loading="lazy" onerror="this.onerror=null; this.src='${ex.image}'">
         <span class="ex-card-tag tag-${ex.muscleGroup.toLowerCase()}">${ex.muscleGroup}</span>
       </div>
       <h3>${ex.name}</h3>
@@ -697,19 +799,21 @@ function buildVideoCard(ex) {
   div.className = "video-card";
   div.onclick = () => openExerciseDetailsModal(ex.id);
 
-  // A real photograph, stored in this project under assets/exercises/.
-  // Keeping the files local (rather than linking to a photo website)
-  // means the pictures still work with no internet connection and can
-  // never turn into a broken-image icon.
-  const posterUrl = ex.image;
+  // The card shows a still frame from the exercise's own YouTube video,
+  // so the picture always matches the exercise. YouTube publishes these
+  // stills at i.ytimg.com/vi/<video id>/hqdefault.jpg.
+  // If it cannot load (for example with no internet connection), the
+  // onerror handler swaps in our local photo from assets/exercises/ so the
+  // card never shows a broken-image icon.
+  const posterUrl = `https://i.ytimg.com/vi/${ex.youtubeId}/hqdefault.jpg`;
 
   div.innerHTML = `
     <div class="video-card-thumbnail-container">
-      <img src="${posterUrl}" class="video-card-thumbnail" alt="${ex.name} demonstration" loading="lazy">
+      <img src="${posterUrl}" class="video-card-thumbnail" alt="${ex.name} demonstration" loading="lazy" onerror="this.onerror=null; this.src='${ex.image}'">
       <div class="video-card-overlay">
         <span class="video-card-category">${ex.muscleGroup}</span>
         <div class="video-play-btn"><i data-lucide="play" style="fill:currentColor; margin-left: 2px;"></i></div>
-        <span class="video-duration">${estimateVideoLength(ex.id)} loop</span>
+        <span class="video-duration">${formatClipLength(ex)} loop</span>
       </div>
       <span class="video-difficulty-pill">${ex.difficulty}</span>
     </div>
@@ -729,18 +833,10 @@ function buildVideoCard(ex) {
   return div;
 }
 
-// Give every clip a believable, but always identical, duration.
-// We add up the letter codes of the exercise id to get a number, then
-// use the remainder to pick a length between 12 and 41 seconds. The same
-// id therefore always produces the same duration, which stops the labels
-// flickering to a new value every time the grid is redrawn.
-function estimateVideoLength(id) {
-  let total = 0;
-  for (let i = 0; i < id.length; i++) {
-    total += id.charCodeAt(i);
-  }
-  const seconds = 12 + (total % 30);
-  return "0:" + String(seconds).padStart(2, "0");
+// How long the looping clip is, e.g. clipStart 30, clipEnd 49 -> "0:19".
+function formatClipLength(ex) {
+  const seconds = ex.clipEnd - ex.clipStart;
+  return Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0");
 }
 
 function filterVideoCategory(category) {
@@ -888,18 +984,9 @@ function startProgramWorkout(progId) {
     programName: prog.name,
     startTime: new Date().toISOString(),
     durationSeconds: 0,
-    exercises: prog.exercises.map(id => {
-      const dbEx = EXERCISES.find(e => e.id === id);
-      return {
-        id: id,
-        name: dbEx ? dbEx.name : "Exercise",
-        sets: [
-          { weight: 60, reps: 10, completed: false },
-          { weight: 60, reps: 10, completed: false },
-          { weight: 60, reps: 10, completed: false }
-        ]
-      };
-    })
+    // Each exercise starts with what you did last time (or a sensible
+    // default for a first attempt) - see suggestedSets() in features.js.
+    exercises: prog.exercises.map(id => buildExerciseEntry(id, 3))
   };
 
   saveStateToLocalStorage();
@@ -1102,13 +1189,7 @@ function logNewWeight(event) {
   // Sync profile current weight
   state.profile.weight = inputVal;
   
-  // Sync goal current value if applicable
-  const weightGoal = state.goals.find(g => g.id === "goal-weight");
-  if (weightGoal) {
-    weightGoal.current = inputVal;
-    if (state.profile.goal === "Lose Weight" && inputVal <= weightGoal.target) weightGoal.completed = true;
-    if (state.profile.goal === "Gain Muscle" && inputVal >= weightGoal.target) weightGoal.completed = true;
-  }
+  // (Goal progress is worked out live from the logs - see computeGoal.)
 
   saveStateToLocalStorage();
   showToast(`Logged weight: ${inputVal} kg`, "cream");
@@ -1156,24 +1237,26 @@ function renderNutritionView() {
     ? `<strong style="color:var(--cream)">Goal Reached!</strong> You logged ${Math.round(nutLog.calories)} calories.`
     : `You need <strong style="color:#fff">${Math.round(state.profile.calorieTarget - nutLog.calories)}</strong> more kcal today.`;
 
-  // Macro labels & bars
-  document.getElementById("nutri-prot-vals").textContent = `${Math.round(nutLog.protein)}g / 150g`;
-  document.getElementById("bar-protein").style.width = `${Math.min((nutLog.protein / 150) * 100, 100)}%`;
+  // Macro labels & bars - targets come from the profile (features.js)
+  const macros = getMacroTargets();
+  const macroBar = (amount, target) => `${Math.min((amount / (target || 1)) * 100, 100)}%`;
+  document.getElementById("nutri-prot-vals").textContent = `${Math.round(nutLog.protein)}g / ${macros.protein}g`;
+  document.getElementById("bar-protein").style.width = macroBar(nutLog.protein, macros.protein);
 
-  document.getElementById("nutri-carb-vals").textContent = `${Math.round(nutLog.carbs)}g / 200g`;
-  document.getElementById("bar-carbs").style.width = `${Math.min((nutLog.carbs / 200) * 100, 100)}%`;
+  document.getElementById("nutri-carb-vals").textContent = `${Math.round(nutLog.carbs)}g / ${macros.carbs}g`;
+  document.getElementById("bar-carbs").style.width = macroBar(nutLog.carbs, macros.carbs);
 
-  document.getElementById("nutri-fat-vals").textContent = `${Math.round(nutLog.fats)}g / 65g`;
-  document.getElementById("bar-fats").style.width = `${Math.min((nutLog.fats / 65) * 100, 100)}%`;
+  document.getElementById("nutri-fat-vals").textContent = `${Math.round(nutLog.fats)}g / ${macros.fats}g`;
+  document.getElementById("bar-fats").style.width = macroBar(nutLog.fats, macros.fats);
 
   // Water text
   document.getElementById("nutri-water-display").textContent = `${nutLog.water} ml`;
-  document.getElementById("nutri-water-target").textContent = state.profile.waterTarget;
+  document.getElementById("nutri-water-target").textContent = getWaterTarget().toLocaleString();
 
-  // Hydration Water Grid (8 cups representing 250ml each to reach 2L)
+  // Hydration Water Grid: one 250 ml cup per quarter-litre of the target
   const cupsContainer = document.getElementById("water-cups-grid");
   cupsContainer.innerHTML = "";
-  const totalCups = 8;
+  const totalCups = Math.min(16, Math.ceil(getWaterTarget() / 250));
   const activeCups = Math.min(Math.floor(nutLog.water / 250), totalCups);
 
   for (let i = 0; i < totalCups; i++) {
@@ -1198,7 +1281,7 @@ function renderNutritionView() {
       item.className = "food-history-item";
       item.innerHTML = `
         <div class="food-history-info">
-          <span class="food-history-name">${food.name}</span>
+          <span class="food-history-name">${escapeHtml(food.name)}</span>
           <span class="food-history-macros">P: ${food.protein}g | C: ${food.carbs}g | F: ${food.fats}g</span>
         </div>
         <div style="display:flex; align-items:center; gap:0.75rem">
@@ -1212,6 +1295,7 @@ function renderNutritionView() {
     });
   }
 
+  renderQuickFoods();
   lucide.createIcons();
 }
 
@@ -1223,21 +1307,7 @@ function logNewFood(event) {
   const carbs = parseInt(document.getElementById("food-carbs").value) || 0;
   const fats = parseInt(document.getElementById("food-fats").value) || 0;
 
-  const todayStr = getTodayDateString();
-  if (!state.nutrition[todayStr]) {
-    state.nutrition[todayStr] = { calories: 0, protein: 0, carbs: 0, fats: 0, water: 0, foods: [] };
-  }
-
-  const log = state.nutrition[todayStr];
-  log.foods.push({ name, calories, protein, carbs, fats });
-  log.calories += calories;
-  log.protein += protein;
-  log.carbs += carbs;
-  log.fats += fats;
-
-  saveStateToLocalStorage();
-  showToast(`Food logged: ${name}`, "cream");
-  
+  if (!name.trim() || !(calories >= 0)) return;
   // reset forms
   document.getElementById("food-name").value = "";
   document.getElementById("food-cals").value = "";
@@ -1245,7 +1315,7 @@ function logNewFood(event) {
   document.getElementById("food-carbs").value = "";
   document.getElementById("food-fats").value = "";
 
-  renderNutritionView();
+  addFoodToToday({ name: name.trim(), calories, protein, carbs, fats });
 }
 
 function deleteFoodLog(index) {
@@ -1275,12 +1345,6 @@ function addWaterMl(amount) {
   
   state.nutrition[todayStr].water += amount;
   
-  // Sync goal hydration
-  const hydGoal = state.goals.find(g => g.id === "goal-hydration");
-  if (hydGoal) {
-    hydGoal.current = state.nutrition[todayStr].water;
-    if (hydGoal.current >= hydGoal.target) hydGoal.completed = true;
-  }
 
   saveStateToLocalStorage();
   showToast(`Logged ${amount}ml water!`, "chalk");
@@ -1305,12 +1369,6 @@ function toggleWaterCup(cupIndex) {
   }
   state.nutrition[todayStr].water = targetWater;
 
-  // Sync hydration goal
-  const hydGoal = state.goals.find(g => g.id === "goal-hydration");
-  if (hydGoal) {
-    hydGoal.current = targetWater;
-    hydGoal.completed = targetWater >= hydGoal.target;
-  }
 
   saveStateToLocalStorage();
   renderNutritionView();
@@ -1320,11 +1378,6 @@ function resetWaterIntake() {
   const todayStr = getTodayDateString();
   if (state.nutrition[todayStr]) {
     state.nutrition[todayStr].water = 0;
-  }
-  const hydGoal = state.goals.find(g => g.id === "goal-hydration");
-  if (hydGoal) {
-    hydGoal.current = 0;
-    hydGoal.completed = false;
   }
   saveStateToLocalStorage();
   showToast("Hydration logs reset.", "chalk");
@@ -1349,35 +1402,217 @@ function submitAiChatForm(event) {
   inputEl.value = "";
 }
 
-function askAiQuestion(query) {
+// The conversation so far, so the AI remembers earlier questions.
+// Each item is { role: "user" | "assistant", content: "text" }.
+// It lives only in memory, so it starts fresh when the page reloads.
+const coachHistory = [];
+
+async function askAiQuestion(query) {
   const chatHistory = document.getElementById("chat-history-container");
-  
+
   // Append User message
   const userDiv = document.createElement("div");
   userDiv.className = "chat-message user";
   userDiv.textContent = query;
   chatHistory.appendChild(userDiv);
 
-  // Auto scroll
-  chatHistory.scrollTop = chatHistory.scrollHeight;
-
-  // Typing indicator simulation
+  // Typing indicator while we wait for the answer
   const aiTypingDiv = document.createElement("div");
   aiTypingDiv.className = "chat-message ai";
   aiTypingDiv.innerHTML = `<span style="font-style:italic;color:var(--text-muted)">AI Coach is typing...</span>`;
   chatHistory.appendChild(aiTypingDiv);
   chatHistory.scrollTop = chatHistory.scrollHeight;
 
-  // Response mapping
-  setTimeout(() => {
-    aiTypingDiv.remove();
-    const reply = getAiCoachResponse(query);
-    const aiDiv = document.createElement("div");
-    aiDiv.className = "chat-message ai";
-    aiDiv.innerHTML = reply;
-    chatHistory.appendChild(aiDiv);
-    chatHistory.scrollTop = chatHistory.scrollHeight;
-  }, 1200);
+  // Ask our server, which asks the real AI (see coach.js). The API key
+  // stays on the server; we only send the login token to prove who we are.
+  let aiMessageEl;
+  try {
+    const response = await fetch("/api/coach", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: "Bearer " + localStorage.getItem(TOKEN_KEY)
+      },
+      body: JSON.stringify({
+        message: query,
+        history: coachHistory,
+        profile: {
+          name: state.profile.name,
+          goal: state.profile.goal,
+          activityLevel: state.profile.activityLevel,
+          height: state.profile.height,
+          weight: state.profile.weight,
+          calorieTarget: state.profile.calorieTarget
+        },
+        activity: summariseRecentActivity()
+      })
+    });
+    const data = await response.json();
+
+    if (response.ok) {
+      // Real AI answer
+      aiMessageEl = buildAiReplyElement(data.reply, data.workout);
+      coachHistory.push({ role: "user", content: query });
+      coachHistory.push({ role: "assistant", content: data.reply });
+    } else if (data.offline) {
+      // No API key set up on the server: use the built-in answers below.
+      aiMessageEl = buildBuiltInReplyElement(query);
+    } else {
+      // Rate limit, AI outage, etc. - show the server's friendly message.
+      aiMessageEl = buildBuiltInReplyElement(query, data.error);
+    }
+  } catch (err) {
+    // The server could not be reached at all (no internet, server stopped).
+    console.warn("AI coach unreachable, using built-in answers.", err);
+    aiMessageEl = buildBuiltInReplyElement(query);
+  }
+
+  aiTypingDiv.remove();
+  chatHistory.appendChild(aiMessageEl);
+  chatHistory.scrollTop = chatHistory.scrollHeight;
+  lucide.createIcons();
+}
+
+// A short plain-English summary of the user's last two weeks, sent with
+// every coach question so the AI can give advice based on what they have
+// actually done ("you trained chest twice this week - try legs today").
+// Only a summary is sent, never the whole log, to keep requests small.
+function summariseRecentActivity() {
+  const lines = [];
+  const today = new Date();
+  const daysAgo = (dateStr) => Math.round((today - new Date(dateStr + "T12:00:00")) / 86400000);
+
+  // --- Workouts in the last 14 days, newest first
+  const recent = (state.workouts || [])
+    .filter(w => w.dateStr && daysAgo(w.dateStr) <= 14)
+    .sort((a, b) => (a.endTime || "").localeCompare(b.endTime || ""))
+    .reverse();
+  const lastWeek = recent.filter(w => daysAgo(w.dateStr) <= 7);
+  lines.push(`Workouts: ${lastWeek.length} in the last 7 days, ${recent.length} in the last 14 days (${(state.workouts || []).length} logged in total).`);
+
+  recent.slice(0, 6).forEach(w => {
+    const exercises = (w.exercises || []).map(ex => {
+      const done = (ex.sets || []).filter(set => set.completed);
+      const best = done.reduce((top, set) => Math.max(top, Number(set.weight) || 0), 0);
+      return `${ex.name} ${done.length} sets${best ? " up to " + best + " kg" : ""}`;
+    });
+    const when = daysAgo(w.dateStr);
+    lines.push(`- ${when === 0 ? "today" : when === 1 ? "yesterday" : when + " days ago"}: ${w.name}, ${Math.round((w.duration || 0) / 60)} min${exercises.length ? " - " + exercises.join("; ") : ""}`);
+  });
+
+  // --- Which muscle groups were trained this week (from the exercise library)
+  const groups = {};
+  lastWeek.forEach(w => (w.exercises || []).forEach(ex => {
+    const info = EXERCISES.find(e => e.id === ex.id);
+    if (info) groups[info.muscleGroup] = (groups[info.muscleGroup] || 0) + 1;
+  }));
+  const groupNames = Object.keys(groups);
+  if (groupNames.length) {
+    lines.push(`Muscle groups trained this week: ${groupNames.map(g => `${g} (${groups[g]})`).join(", ")}.`);
+  }
+
+  // --- Nutrition for the last 3 days that have entries
+  const nutritionDays = Object.keys(state.nutrition || {})
+    .filter(d => daysAgo(d) <= 3)
+    .sort()
+    .reverse();
+  nutritionDays.forEach(d => {
+    const n = state.nutrition[d];
+    lines.push(`Nutrition ${daysAgo(d) === 0 ? "today" : d}: ${Math.round(n.calories || 0)} kcal (target ${state.profile.calorieTarget}), ${Math.round(n.protein || 0)} g protein, ${Math.round(n.water || 0)} ml water.`);
+  });
+
+  // --- Bodyweight trend
+  const weights = (state.weightLogs || []).slice().sort((a, b) => a.date.localeCompare(b.date));
+  if (weights.length >= 2) {
+    const first = weights[Math.max(0, weights.length - 5)], last = weights[weights.length - 1];
+    lines.push(`Bodyweight: ${last.weight} kg on ${last.date} (was ${first.weight} kg on ${first.date}).`);
+  }
+
+  // --- Targets and goals
+  const macros = getMacroTargets();
+  lines.push(`Daily targets: ${macros.calories} kcal, ${macros.protein} g protein, ${macros.carbs} g carbs, ${macros.fats} g fat, ${getWaterTarget()} ml water.`);
+  (state.goals || []).forEach(g => {
+    const progress = computeGoal(g);
+    lines.push(`Goal: ${goalTitle(g)} - ${progress.pct}% (${progress.detail}).`);
+  });
+
+  return lines.join("\n");
+}
+
+// Turn the AI's plain-text answer into a chat bubble.
+// We never insert the AI's text as raw HTML: it is escaped first, then we
+// add back only the formatting we allow (**bold**, "- " lists, line
+// breaks). That way nothing in a reply can run code on the page.
+function buildAiReplyElement(text, workout) {
+  const div = document.createElement("div");
+  div.className = "chat-message ai";
+  div.innerHTML = formatCoachText(text);
+
+  // If the AI suggested a workout from our library, offer a button that
+  // loads it straight into the workout logger.
+  if (workout && workout.exerciseIds && workout.exerciseIds.length) {
+    const btn = document.createElement("button");
+    btn.className = "btn btn-primary";
+    btn.style.cssText = "padding: 0.35rem 0.75rem; font-size: 0.8rem; margin-top: 0.75rem;";
+    btn.textContent = `Load "${workout.name}"`;
+    btn.addEventListener("click", () => loadCustomAiWorkout(workout.name, workout.exerciseIds));
+    div.appendChild(btn);
+  }
+  return div;
+}
+
+// The original offline answers, used when the AI is not connected.
+function buildBuiltInReplyElement(query, notice) {
+  const div = document.createElement("div");
+  div.className = "chat-message ai";
+  div.innerHTML = getAiCoachResponse(query);
+  if (notice) {
+    const note = document.createElement("p");
+    note.style.cssText = "margin-top:0.75rem; font-size:0.75rem; color:var(--text-muted)";
+    note.textContent = notice;
+    div.appendChild(note);
+  }
+  return div;
+}
+
+function escapeHtml(text) {
+  return String(text)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function formatCoachText(text) {
+  const lines = escapeHtml(text)
+    .split("\n")
+    // Tidy up anything the AI formats as a table, just in case:
+    // drop the |---|---| divider rows and turn each row into a list item.
+    .filter(line => !/^\s*\|?[\s:|-]+\|?\s*$/.test(line) || !line.includes("-"))
+    .map(line => /^\s*\|.*\|\s*$/.test(line)
+      ? "- " + line.trim().replace(/^\||\|$/g, "").split("|").map(c => c.trim()).filter(Boolean).join(" · ")
+      : line.replace(/^\s*#{1,6}\s+/, "")); // "## Heading" -> "Heading"
+  let html = "";
+  let inList = false;
+
+  lines.forEach(line => {
+    const listItem = line.match(/^\s*(?:[-*•]|\d+\.)\s+(.*)$/);
+    if (listItem) {
+      if (!inList) { html += "<ul>"; inList = true; }
+      html += `<li>${listItem[1]}</li>`;
+    } else {
+      if (inList) { html += "</ul>"; inList = false; }
+      html += line.trim() === "" ? "<br>" : `${line}<br>`;
+    }
+  });
+  if (inList) html += "</ul>";
+
+  // **bold** -> <strong>bold</strong>
+  return html
+    .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
+    .replace(/(<br>){3,}/g, "<br><br>")
+    .replace(/(<br>)+$/, "");
 }
 
 function getAiCoachResponse(query) {
@@ -1427,7 +1662,7 @@ function getAiCoachResponse(query) {
       <br><br>
       <ul>
         <li><strong>Mobility:</strong> 15 minutes of dynamic stretching focusing on tight areas (hips, chest).</li>
-        <li><strong>Nutrition:</strong> Keep protein high (${Math.round(wt * 2)}g target) to repair muscle tissue.</li>
+        <li><strong>Nutrition:</strong> Keep protein high (${getMacroTargets().protein}g target) to repair muscle tissue.</li>
         <li><strong>Hydration:</strong> Aim for at least 2500ml today to flush out cellular metabolic waste.</li>
       </ul>
       <br>
@@ -1443,9 +1678,9 @@ function getAiCoachResponse(query) {
       <br><br>
       <ul>
         <li><strong>Calorie Ceiling:</strong> ${state.profile.calorieTarget} kcal</li>
-        <li><strong>Protein Goal:</strong> 150g (30% of total cals) - key for tissue building.</li>
-        <li><strong>Carbs Goal:</strong> 200g (40% of total cals) - primary training fuel.</li>
-        <li><strong>Fats Goal:</strong> 65g (30% of total cals) - crucial for hormone synthesis.</li>
+        <li><strong>Protein Goal:</strong> ${getMacroTargets().protein}g - key for tissue building.</li>
+        <li><strong>Carbs Goal:</strong> ${getMacroTargets().carbs}g - primary training fuel.</li>
+        <li><strong>Fats Goal:</strong> ${getMacroTargets().fats}g - crucial for hormone synthesis.</li>
       </ul>
       <br>
       <em>Meal idea:</em> Grilled chicken (150g), brown rice (1 cup), broccoli (half plate), and half avocado for healthy fats. Log this in the <strong>Nutrition</strong> tab!
@@ -1471,17 +1706,7 @@ function loadCustomAiWorkout(name, exerciseIds) {
     programName: "AI Recommended",
     startTime: new Date().toISOString(),
     durationSeconds: 0,
-    exercises: exerciseIds.map(id => {
-      const dbEx = EXERCISES.find(e => e.id === id);
-      return {
-        id: id,
-        name: dbEx ? dbEx.name : "Exercise",
-        sets: [
-          { weight: 45, reps: 12, completed: false },
-          { weight: 45, reps: 12, completed: false }
-        ]
-      };
-    })
+    exercises: exerciseIds.map(id => buildExerciseEntry(id, 2))
   };
 
   saveStateToLocalStorage();
@@ -1493,13 +1718,14 @@ function loadCustomAiWorkout(name, exerciseIds) {
 // --- 9. PROFILE PAGE ---
 function populateProfileFormFields() {
   document.getElementById("prof-name").value = state.profile.name;
-  document.getElementById("prof-gender").value = state.profile.gender;
   document.getElementById("prof-age").value = state.profile.age;
   document.getElementById("prof-height").value = state.profile.height;
   document.getElementById("prof-weight").value = state.profile.weight;
-  document.getElementById("prof-goal").value = state.profile.goal;
-  document.getElementById("prof-activity").value = state.profile.activityLevel;
+  setSelectValue("prof-goal", state.profile.goal, "Consistency");
+  setSelectValue("prof-activity", state.profile.activityLevel, "Moderate");
+  setSelectValue("prof-gender", state.profile.gender, "Male");
   document.getElementById("prof-cal-target").value = state.profile.calorieTarget;
+  updateProfileSuggestion();
 }
 
 function saveUserProfile(event) {
@@ -1519,10 +1745,10 @@ function saveUserProfile(event) {
 
   // Sync latest weight in log if not present today
   const todayStr = getTodayDateString();
-  const existingIndex = state.weightLogs.findIndex(w => w.date === todayStr);
-  if (existingIndex > -1) {
-    state.weightLogs[existingIndex].weight = state.profile.weight;
-  } else {
+  // (Only when the weight actually changed, so saving other fields does
+  //  not invent a weigh-in.)
+  if (state.weightLogs.length === 0 || state.profile.weight !== latestBodyweight()) {
+    state.weightLogs = state.weightLogs.filter(w => w.date !== todayStr);
     state.weightLogs.push({ date: todayStr, weight: state.profile.weight });
   }
 
@@ -1596,15 +1822,10 @@ function updateActiveSetVal(exIndex, setIndex, field, value) {
 function addSetToActiveExercise(exIndex) {
   const ex = state.activeWorkout.exercises[exIndex];
   if (ex) {
-    // Duplicate parameters of last set if available, else standard values
-    let lastWeight = 60;
-    let lastReps = 10;
-    if (ex.sets.length > 0) {
-      lastWeight = ex.sets[ex.sets.length - 1].weight;
-      lastReps = ex.sets[ex.sets.length - 1].reps;
-    }
-
-    ex.sets.push({ weight: lastWeight, reps: lastReps, completed: false });
+    // Copy the previous set, or start from last session / a default.
+    const previous = ex.sets[ex.sets.length - 1];
+    const next = previous ? { ...previous, completed: false } : suggestedSets(ex.id, 1)[0];
+    ex.sets.push(next);
     saveStateToLocalStorage();
     renderActiveWorkoutPanel();
   }
@@ -1677,14 +1898,7 @@ function selectExerciseForActiveWorkout(id) {
   const dbEx = EXERCISES.find(e => e.id === id);
   if (!dbEx) return;
 
-  state.activeWorkout.exercises.push({
-    id: id,
-    name: dbEx.name,
-    sets: [
-      { weight: 60, reps: 10, completed: false },
-      { weight: 60, reps: 10, completed: false }
-    ]
-  });
+  state.activeWorkout.exercises.push(buildExerciseEntry(id, 2));
 
   saveStateToLocalStorage();
   closeWorkoutExercisePicker();
@@ -1772,17 +1986,9 @@ function finishWorkout() {
   const active = state.activeWorkout;
   
   // Validate if there are logged sets completed
-  let totalSets = 0;
-  let totalVolume = 0;
-  
-  active.exercises.forEach(ex => {
-    ex.sets.forEach(set => {
-      if (set.completed) {
-        totalSets++;
-        totalVolume += (set.weight * set.reps);
-      }
-    });
-  });
+  const totals = workoutTotals(active);
+  const totalSets = totals.sets;
+  const totalVolume = totals.volume;
 
   if (totalSets === 0) {
     alert("Please complete/check at least one set to finish and save your workout.");
@@ -1803,14 +2009,12 @@ function finishWorkout() {
     exercises: active.exercises
   };
 
+  // Compare against everything logged before this session.
+  const records = findNewRecords(active.exercises);
+  if (records.length) log.prs = records;
+
   state.workouts.push(log);
 
-  // Sync consistency goal
-  const freqGoal = state.goals.find(g => g.id === "goal-frequency");
-  if (freqGoal) {
-    freqGoal.current = getWeeklyWorkoutCount();
-    if (freqGoal.current >= freqGoal.target) freqGoal.completed = true;
-  }
 
   // Clear active workout state
   if (activeWorkoutTimerInterval) clearInterval(activeWorkoutTimerInterval);
@@ -1828,6 +2032,7 @@ function finishWorkout() {
   
   // Switch to dashboard
   switchTab("dashboard");
+  celebrateRecords(records);
 }
 
 // ==============================================
@@ -1858,11 +2063,15 @@ function openExerciseDetailsModal(id) {
     mistakesList.appendChild(li);
   });
 
-  // Setup loop video player
-  const player = document.getElementById("modal-video-player");
-  player.src = ex.videoUrl;
-  player.load();
-  player.play().catch(e => console.log("Video autoplay blocked. User click required."));
+  // Your own best set, last session and progress chart for this exercise.
+  renderExerciseHistory(id);
+
+  // Play just the part of the YouTube video where the exercise is being
+  // performed (clipStart to clipEnd), silently, on a loop.
+  playExerciseClip(ex);
+  document.getElementById("modal-video-credit").innerHTML =
+    `Clip from a video by <strong>${ex.videoCredit}</strong> on YouTube &middot; ` +
+    `<a href="https://www.youtube.com/watch?v=${ex.youtubeId}&t=${ex.clipStart}s" target="_blank" rel="noopener">Watch the full tutorial</a>`;
 
   // Check active workout context for button
   const addBtn = document.getElementById("modal-add-to-workout-btn");
@@ -1876,10 +2085,106 @@ function openExerciseDetailsModal(id) {
   document.getElementById("exercise-details-modal").classList.add("active");
 }
 
+// ==============================================
+// LOOPING EXERCISE CLIPS (YouTube IFrame Player API)
+// ==============================================
+// YouTube's IFrame Player API lets our own JavaScript control an embedded
+// video: start it at a chosen second, notice when it reaches another, and
+// jump back. We use it to loop only the seconds where the exercise is
+// being performed, muted, with no controls - like a GIF.
+
+let clipPlayer = null;        // the YT.Player object, created on first use
+let currentClip = null;       // { start, end } of the clip now playing
+let clipWatcher = null;       // timer that checks if we passed the clip's end
+let youTubeApiPromise = null; // so the API script is only loaded once
+
+// Load YouTube's API script the first time a clip is opened.
+// YouTube calls window.onYouTubeIframeAPIReady when it is ready.
+function loadYouTubeApi() {
+  if (window.YT && window.YT.Player) return Promise.resolve();
+  if (!youTubeApiPromise) {
+    youTubeApiPromise = new Promise((resolve, reject) => {
+      window.onYouTubeIframeAPIReady = resolve;
+      const script = document.createElement("script");
+      script.src = "https://www.youtube.com/iframe_api";
+      script.onerror = reject;
+      document.head.appendChild(script);
+    });
+  }
+  return youTubeApiPromise;
+}
+
+async function playExerciseClip(ex) {
+  currentClip = { start: ex.clipStart, end: ex.clipEnd };
+  const banner = document.querySelector("#exercise-details-modal .modal-header-banner");
+  banner.style.backgroundImage = ""; // clear any offline fallback picture
+
+  try {
+    await loadYouTubeApi();
+  } catch (err) {
+    // No internet (or YouTube blocked): show the exercise photo instead.
+    banner.style.backgroundImage = `url('${ex.image}')`;
+    return;
+  }
+
+  if (clipPlayer) {
+    // Player already exists: just swap in this exercise's clip.
+    clipPlayer.loadVideoById({ videoId: ex.youtubeId, startSeconds: ex.clipStart, endSeconds: ex.clipEnd });
+    clipPlayer.mute();
+  } else {
+    clipPlayer = new YT.Player("modal-video-player", {
+      host: "https://www.youtube-nocookie.com", // privacy-friendly embed address
+      videoId: ex.youtubeId,
+      width: "100%",
+      height: "100%",
+      playerVars: {
+        start: ex.clipStart,  // begin at the exercise...
+        end: ex.clipEnd,      // ...and stop where it ends
+        autoplay: 1,
+        mute: 1,              // browsers only allow autoplay when muted
+        controls: 0,          // no play bar - it behaves like a GIF
+        disablekb: 1,
+        fs: 0,
+        rel: 0,
+        iv_load_policy: 3,    // hide annotations
+        playsinline: 1,       // stay inside the popup on iPhones
+        origin: window.location.origin
+      },
+      events: {
+        onReady: (event) => { event.target.mute(); event.target.playVideo(); },
+        onStateChange: (event) => {
+          // Reached the end of the clip: jump back to its start.
+          if (event.data === YT.PlayerState.ENDED) restartClip();
+        }
+      }
+    });
+  }
+
+  // Backup loop check, 4 times a second. Some browsers keep playing a
+  // little past the end point instead of stopping, so we watch the time.
+  clearInterval(clipWatcher);
+  clipWatcher = setInterval(() => {
+    if (!clipPlayer || !clipPlayer.getCurrentTime || !currentClip) return;
+    if (clipPlayer.getCurrentTime() >= currentClip.end - 0.2) restartClip();
+  }, 250);
+}
+
+function restartClip() {
+  if (!clipPlayer || !currentClip) return;
+  clipPlayer.seekTo(currentClip.start, true);
+  clipPlayer.playVideo();
+}
+
+function stopExerciseClip() {
+  clearInterval(clipWatcher);
+  clipWatcher = null;
+  currentClip = null;
+  if (clipPlayer && clipPlayer.stopVideo) clipPlayer.stopVideo();
+}
+
 function closeExerciseDetailsModal(event) {
-  // Pause video loop on close to save client resources
-  const player = document.getElementById("modal-video-player");
-  if (player) player.pause();
+  // Stop the clip when the popup closes.
+  stopExerciseClip();
   
   document.getElementById("exercise-details-modal").classList.remove("active");
 }
@@ -2050,20 +2355,12 @@ function applyAccountToUI() {
   syncProfileUI();
 }
 
-// Turn the stored plan into friendly text, e.g. "Free Trial - 5 days left".
+// Turn the stored plan into friendly text. The plans are a demonstration
+// (no payment is taken and nothing is locked), so there is no countdown.
 function describePlan(user) {
-  if (user.plan === "pro") return "Pro Member";
-  if (user.plan === "elite") return "Elite Member";
-
-  // For the trial we work out how many whole days are left.
-  if (user.trialEndsAt) {
-    const msLeft = new Date(user.trialEndsAt) - new Date();
-    const daysLeft = Math.ceil(msLeft / (1000 * 60 * 60 * 24)); // ms -> days
-
-    if (daysLeft > 0) return "Free Trial - " + daysLeft + " days left";
-    return "Free Trial ended";
-  }
-  return "Free Trial";
+  if (user.plan === "pro") return "Pro plan (demo)";
+  if (user.plan === "elite") return "Elite plan (demo)";
+  return "Free plan";
 }
 
 // ----------------------------------------------
@@ -2081,6 +2378,15 @@ async function logoutUser(event) {
       return;
     }
     cancelWorkoutSilent();
+  }
+
+  // Make sure every change has reached the account before leaving. If it
+  // has, this device's copy is no longer needed, so remove it (important
+  // on a shared computer). If not (offline), keep it so nothing is lost.
+  if (readMeta().dirty) await pushStateToServer();
+  if (!readMeta().dirty) {
+    localStorage.removeItem(stateKey());
+    localStorage.removeItem(metaKey());
   }
 
   // Tell the server (mostly so the step is visible during a demo) but do
@@ -2323,7 +2629,7 @@ function exportDataToCsv() {
       w.dateStr || "",
       w.name || "",
       w.programName || "-",
-      Math.round((w.durationSeconds || 0) / 60),
+      Math.round((w.duration || 0) / 60),
       (w.exercises || []).length,
       w.totalSets || 0,
       w.totalVolume || 0
@@ -2390,7 +2696,7 @@ function exportDataToCsv() {
 // Wording for the banner across the top of the video library. The key
 // matches the data-category attribute on each tab in dashboard.html.
 const CATEGORY_BANNERS = {
-  All:       { eyebrow: "All categories", title: "Every exercise, demonstrated", sub: "25 HD loops covering 7 muscle groups. Tap any card to watch the full demonstration with form notes." },
+  All:       { eyebrow: "All categories", title: "Every exercise, demonstrated", sub: "25 short demo loops covering 7 muscle groups. Tap any card to watch the movement on repeat, with form notes." },
   Strength:  { eyebrow: "Strength training", title: "Build the base", sub: "Compound and isolation lifts across every major muscle group." },
   Chest:     { eyebrow: "Chest", title: "Press, fly, repeat", sub: "Pressing patterns for the pectorals, front delts and triceps." },
   Back:      { eyebrow: "Back", title: "Pull your weight", sub: "Rows and pulldowns for a thicker, stronger back." },
@@ -2586,10 +2892,12 @@ function showStripDay(dayStr) {
     // reduce() adds up one field across the whole list.
     const volume = workouts.reduce((sum, w) => sum + (w.totalVolume || 0), 0);
     const sets = workouts.reduce((sum, w) => sum + (w.totalSets || 0), 0);
-    const minutes = Math.round(workouts.reduce((sum, w) => sum + (w.durationSeconds || 0), 0) / 60);
+    // Saved workouts store their length in `duration` (seconds).
+    const minutes = Math.round(workouts.reduce((sum, w) => sum + (w.duration || 0), 0) / 60);
 
+    // Each workout name opens it, so it can be checked or corrected.
     html += '<span class="week-detail-line">' +
-      workouts.map(w => w.name).join(", ") +
+      workouts.map(w => '<button type="button" class="link-btn" onclick="openWorkoutHistory(\'' + w.id + '\')">' + escapeHtml(w.name) + "</button>").join(", ") +
       " &middot; " + sets + " sets &middot; " + volume.toLocaleString() + " kg &middot; " + minutes + " min</span>";
   } else {
     html += '<span class="week-detail-line">Rest day &mdash; no workout logged.</span>';
@@ -2693,34 +3001,23 @@ function renderPersonalRecords() {
   const box = document.getElementById("pr-list");
   if (!box) return;
 
-  const best = {};   // { exerciseName: { weight, reps, date } }
-
-  state.workouts.forEach(workout => {
-    (workout.exercises || []).forEach(exercise => {
-      (exercise.sets || []).forEach(set => {
-        // Only sets the user actually ticked off count as records.
-        if (!set.completed) return;
-
-        const weight = parseFloat(set.weight) || 0;
-        if (weight <= 0) return;
-
-        const current = best[exercise.name];
-        if (!current || weight > current.weight) {
-          best[exercise.name] = {
-            weight: weight,
-            reps: parseInt(set.reps) || 0,
-            date: workout.dateStr
-          };
-        }
-      });
-    });
-  });
-
-  // Object.entries turns { "Squat": {...} } into [ ["Squat", {...}] ],
-  // which we can then sort by weight, heaviest first.
-  const records = Object.entries(best)
-    .sort((a, b) => b[1].weight - a[1].weight)
-    .slice(0, 6);   // show the top six only
+  // Every exercise that appears in a saved workout, with its best set
+  // (heaviest for weights, most reps for bodyweight, longest for timed).
+  const ids = [...new Set(state.workouts.flatMap(w => (w.exercises || []).map(ex => ex.id)))];
+  const records = ids
+    .map(id => {
+      const best = bestSetFor(id);
+      if (!best) return null;
+      const info = EXERCISES.find(e => e.id === id);
+      const kind = exerciseKind(id);
+      return { id, name: info ? info.name : id, kind, best, text: formatSet(best.set, kind) };
+    })
+    .filter(Boolean)
+    // Weighted lifts first (heaviest at the top), then the rest.
+    .sort((a, b) => (a.kind === "weighted") === (b.kind === "weighted")
+      ? b.best.score - a.best.score
+      : (a.kind === "weighted" ? -1 : 1))
+    .slice(0, 6);
 
   if (records.length === 0) {
     box.innerHTML = '<p class="empty-note">No records yet. Finish a workout with some ' +
@@ -2728,14 +3025,12 @@ function renderPersonalRecords() {
     return;
   }
 
-  box.innerHTML = records.map(entry => {
-    const name = entry[0];
-    const record = entry[1];
-    return '<div class="pr-row">' +
-        '<span class="pr-name">' + name + "</span>" +
-        '<span class="pr-value">' + record.weight + " kg &times; " + record.reps + "</span>" +
-      "</div>";
-  }).join("");
+  box.innerHTML = records.map(record =>
+    '<button type="button" class="pr-row" onclick="openExerciseDetailsModal(\'' + record.id + '\')">' +
+      '<span class="pr-name">' + escapeHtml(record.name) + "</span>" +
+      '<span class="pr-value">' + escapeHtml(record.text) + "</span>" +
+    "</button>"
+  ).join("");
 }
 
 // ==============================================

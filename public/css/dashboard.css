@@ -758,16 +758,41 @@ h1, h2, h3, h4, h5, h6 {
 }
 
 .modal-header-banner {
-  height: 300px;
+  /* YouTube videos are 16:9, so size the player to that shape instead of a
+     fixed height. This keeps the whole picture visible on phones too. */
+  aspect-ratio: 16 / 9;
   width: 100%;
   position: relative;
   background-color: #000;
 }
 
+.modal-header-banner {
+  background-size: cover;      /* offline fallback photo */
+  background-position: center;
+  overflow: hidden;
+}
+
 .modal-video {
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  border: 0;
+  display: block;
+}
+
+.modal-video-shield {
+  position: absolute;
+  inset: 0;
+}
+
+.modal-video-credit {
+  margin: 0;
+  padding: 0.6rem 2rem 0;
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+
+.modal-video-credit a {
+  color: var(--text-secondary);
 }
 
 .modal-body {
@@ -1315,6 +1340,16 @@ h1, h2, h3, h4, h5, h6 {
   border: 1px solid var(--border-color);
   align-self: flex-start;
   border-bottom-left-radius: 4px;
+}
+
+/* Lists inside AI Coach replies: indent the bullets so they sit inside the bubble */
+.chat-message.ai ul {
+  padding-left: 1.25rem;
+  margin: 0.35rem 0;
+}
+
+.chat-message.ai li {
+  margin-bottom: 0.2rem;
 }
 
 .chat-message.user {
@@ -2252,3 +2287,160 @@ h1, h2, h3, h4, h5, h6 {
 :root[data-theme="light"] .ex-card-photo::after {
   background: linear-gradient(180deg, rgba(0,0,0,0.1) 0%, transparent 45%, rgba(0,0,0,0.55) 100%);
 }
+
+/* ======================================================================
+   ROUND 3 ADDITIONS (setup, goals, history editor, quick foods, records)
+   ====================================================================== */
+
+/* Small shared pieces */
+.btn-small { padding: 0.4rem 0.8rem; font-size: 0.8rem; }
+.btn-small i { width: 15px; height: 15px; }
+.link-btn {
+  background: none; border: none; padding: 0; cursor: pointer;
+  color: var(--cream); font: inherit; font-weight: 600;
+  text-decoration: underline; text-underline-offset: 2px;
+}
+.icon-link {
+  background: none; border: none; cursor: pointer; padding: 0.25rem;
+  color: var(--text-muted); display: inline-flex; border-radius: 6px;
+}
+.icon-link:hover { color: var(--text-primary); background-color: var(--bg-input); }
+.icon-link i { width: 16px; height: 16px; }
+
+.card-head-row {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 1rem; margin-bottom: 1.25rem; flex-wrap: wrap;
+}
+.card-head-row h3 { display: flex; align-items: center; gap: 0.5rem; margin: 0; }
+
+/* Goals */
+.goal-detail { display: block; margin-top: 0.45rem; font-size: 0.78rem; color: var(--text-muted); }
+.goal-done-tag {
+  font-size: 0.68rem; font-weight: 700; padding: 0.1rem 0.5rem; border-radius: 999px;
+  background-color: rgba(var(--cream-rgb), 0.15); color: var(--cream);
+}
+.goal-title-lbl { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.goal-form { display: flex; flex-direction: column; gap: 1rem; padding-top: 2rem; }
+.goal-form-hint { font-size: 0.82rem; color: var(--text-secondary); line-height: 1.5; min-height: 1.2em; }
+.goal-form-actions, .setup-actions, .history-edit-actions {
+  display: flex; gap: 0.75rem; align-items: center; flex-wrap: wrap;
+}
+
+/* First-login setup */
+.setup-form { display: flex; flex-direction: column; gap: 1rem; }
+.setup-title { font-size: 1.6rem; }
+.setup-intro { color: var(--text-secondary); font-size: 0.92rem; line-height: 1.6; margin-top: -0.4rem; }
+.setup-three-col { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
+.setup-form .form-group input, .setup-form .form-group select { min-width: 0; width: 100%; }
+.setup-preview {
+  font-size: 0.88rem; line-height: 1.6; color: var(--text-secondary);
+  padding: 0.85rem 1rem; border-radius: var(--border-radius-sm);
+  background-color: rgba(var(--cream-rgb), 0.06); border: 1px solid var(--border-color);
+}
+.setup-preview strong { color: var(--cream); }
+.setup-actions { justify-content: flex-end; }
+.prof-cal-suggest { font-size: 0.8rem; color: var(--text-secondary); line-height: 1.6; margin-top: 0.25rem; }
+.prof-cal-suggest strong { color: var(--cream); }
+
+/* Active workout: what you did last time */
+.last-time-hint { font-size: 0.8rem; color: var(--text-secondary); margin: -0.25rem 0 0.75rem; line-height: 1.5; }
+
+/* Recent history (clickable) */
+.history-item {
+  width: 100%; text-align: left; cursor: pointer; font: inherit; color: inherit;
+  padding: 0.75rem 1rem; background-color: rgba(255,255,255,0.02);
+  border: 1px solid var(--border-color); border-radius: var(--border-radius-md);
+  display: flex; justify-content: space-between; align-items: center; gap: 1rem;
+  transition: border-color var(--transition-speed), background-color var(--transition-speed);
+}
+.history-item:hover { border-color: var(--border-color-hover); background-color: var(--bg-card-hover); }
+.history-item h4 { font-size: 0.95rem; }
+.history-item-sub { font-size: 0.75rem; color: var(--text-secondary); }
+.history-item-stats { font-size: 0.8rem; font-weight: 700; color: var(--cream); text-align: right; white-space: nowrap; }
+.history-item-sets { font-size: 0.7rem; color: var(--text-muted); }
+.history-more { align-self: center; font-size: 0.85rem; margin-top: 0.25rem; }
+
+/* Past workout editor */
+.history-edit-grid { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1.2fr) minmax(0, 1fr); gap: 0.75rem; }
+.history-edit-grid input { min-width: 0; width: 100%; }
+.history-edit-totals { font-size: 0.85rem; color: var(--text-secondary); margin: 0.9rem 0 1rem; }
+.history-edit-actions { margin-top: 1.5rem; }
+#workout-history-body .log-exercise-item { margin-bottom: 1rem; }
+.set-num { font-weight: 700; color: var(--text-secondary); width: 40px; }
+
+/* Exercise popup: your history */
+.ex-history-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.75rem; }
+.ex-history-stats .empty-note { grid-column: 1 / -1; }
+.ex-stat {
+  display: flex; flex-direction: column; gap: 0.2rem; padding: 0.8rem 0.9rem;
+  border-radius: var(--border-radius-sm); border: 1px solid var(--border-color);
+  background-color: rgba(255,255,255,0.02);
+}
+.ex-stat span { font-size: 0.72rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.04em; }
+.ex-stat strong { font-family: 'Sora', 'Outfit', sans-serif; font-size: 1rem; color: var(--cream); }
+.ex-stat small { font-size: 0.75rem; color: var(--text-secondary); }
+.ex-history-chart-wrap { position: relative; height: 200px; margin-top: 1rem; }
+
+/* Personal records: rows are buttons that open the exercise */
+button.pr-row { width: 100%; font: inherit; color: inherit; cursor: pointer; text-align: left; }
+button.pr-row:hover { border-color: var(--border-color-hover); }
+.pr-modal-content { max-width: 440px; text-align: center; }
+.pr-modal-content .modal-body { display: flex; flex-direction: column; align-items: center; gap: 1rem; }
+.pr-trophy { font-size: 3rem; line-height: 1; animation: pr-pop 0.6s ease; }
+.pr-modal-list { list-style: none; display: flex; flex-direction: column; gap: 0.5rem; width: 100%; }
+.pr-modal-list li {
+  padding: 0.7rem 0.9rem; border-radius: var(--border-radius-sm);
+  border: 1px solid var(--border-color); background-color: rgba(var(--cream-rgb), 0.06);
+  font-size: 0.9rem;
+}
+.pr-modal-list li span { color: var(--text-muted); font-size: 0.8rem; }
+@keyframes pr-pop { 0% { transform: scale(0.4); opacity: 0; } 70% { transform: scale(1.15); } 100% { transform: scale(1); opacity: 1; } }
+
+/* Nutrition: second row (food + water) never wider than the page */
+.nutrition-lower-grid {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.5rem; align-items: start; margin-bottom: 2rem;
+}
+.nutrition-grid > * { min-width: 0; }
+.food-macro-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.5rem; }
+.food-macro-grid input { min-width: 0; width: 100%; }
+.water-grid { grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); }
+
+/* Quick add foods */
+.quick-food-note { font-size: 0.8rem; color: var(--text-muted); line-height: 1.5; margin-bottom: 0.75rem; }
+.quick-food-controls { display: flex; gap: 0.5rem; margin-bottom: 0.75rem; }
+.quick-food-controls input, .quick-food-controls select {
+  background-color: var(--bg-input); border: 1px solid var(--border-color);
+  border-radius: var(--border-radius-md); color: var(--text-primary);
+  padding: 0.65rem 0.9rem; outline: none; font-size: 0.9rem; min-width: 0;
+}
+.quick-food-controls input { flex: 1; }
+.quick-food-controls input:focus, .quick-food-controls select:focus { border-color: var(--cream); }
+.quick-food-list { display: flex; flex-direction: column; gap: 0.4rem; max-height: 320px; overflow-y: auto; padding-right: 0.2rem; }
+.quick-food {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto auto;
+  column-gap: 0.75rem; align-items: center; text-align: left; width: 100%;
+  padding: 0.55rem 0.8rem; border-radius: var(--border-radius-sm); cursor: pointer;
+  background-color: rgba(255,255,255,0.02); border: 1px solid var(--border-color);
+  color: var(--text-primary); font: inherit;
+}
+.quick-food:hover { border-color: var(--cream); }
+.quick-food-name { font-size: 0.88rem; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.quick-food-name small { font-weight: 400; color: var(--text-muted); }
+.quick-food-macros { grid-column: 1; font-size: 0.75rem; color: var(--text-secondary); }
+.quick-food i { grid-column: 2; grid-row: 1 / span 2; width: 18px; height: 18px; color: var(--cream); }
+
+@media (max-width: 1024px) {
+  .nutrition-lower-grid { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 640px) {
+  .setup-three-col, .history-edit-grid, .ex-history-stats { grid-template-columns: minmax(0, 1fr) !important; }
+  .food-macro-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+:root[data-theme="light"] .history-item,
+:root[data-theme="light"] .quick-food,
+:root[data-theme="light"] .ex-stat { background-color: rgba(26, 23, 16, 0.03); }
+:root[data-theme="light"] .setup-form .form-group input,
+:root[data-theme="light"] .goal-form .form-group input,
+:root[data-theme="light"] .history-edit-grid input { color: var(--text-primary); }

@@ -8,6 +8,14 @@
   <meta name="description" content="Track workouts, learn exercises through HD videos, monitor weight, manage nutrition, and consult your AI fitness coach in a unified dark-theme dashboard.">
   <meta name="author" content="FitTrack">
   <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+  <!-- Installable app (PWA): app name, icons and colours for "Add to Home Screen" -->
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="theme-color" content="#0B0B0B">
+  <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="FitTrack">
 
   <!-- Styling and Fonts -->
   <link rel="stylesheet" href="css/dashboard.css">
@@ -89,7 +97,7 @@
         <div class="profile-avatar" id="avatar-letter">U</div>
         <div class="profile-info">
           <span class="profile-name" id="user-display-name">Guest User</span>
-          <span class="profile-role">Premium Member</span>
+          <span class="profile-role">Free plan</span>
         </div>
         <!-- Logout action overlay trigger -->
         <button onclick="logoutUser(event)" title="Log Out" style="position:absolute; right:10px; background:none; border:none; color:var(--text-muted); cursor:pointer; display:flex; align-items:center;">
@@ -299,7 +307,10 @@
         
         <!-- Dashboard Goal Progress -->
         <div class="card" style="margin-bottom: 2rem;">
-          <h3 style="margin-bottom: 1.25rem;"><i data-lucide="target" style="color: var(--chalk);"></i> Active Fitness Goals</h3>
+          <div class="card-head-row">
+            <h3><i data-lucide="target" style="color: var(--chalk);"></i> Active Fitness Goals</h3>
+            <button type="button" class="btn btn-secondary btn-small" onclick="openGoalModal()"><i data-lucide="plus"></i> Add goal</button>
+          </div>
           <div class="goals-list" id="dash-goals-container">
             <!-- Goals loaded dynamically -->
           </div>
@@ -564,7 +575,7 @@
         <div class="view-header">
           <div class="view-title-container">
             <h1 class="view-title">Video Library</h1>
-            <span class="view-subtitle">Watch high-definition instructional video loops by categories</span>
+            <span class="view-subtitle">Short looping demos of every exercise, by category</span>
           </div>
         </div>
 
@@ -574,7 +585,7 @@
           <div class="category-banner-text">
             <span class="category-banner-eyebrow" id="banner-eyebrow">All categories</span>
             <h2 class="category-banner-title" id="banner-title">Every exercise, demonstrated</h2>
-            <p class="category-banner-sub" id="banner-sub">25 HD loops covering 7 muscle groups. Tap any card to watch the full demonstration with form notes.</p>
+            <p class="category-banner-sub" id="banner-sub">25 short demo loops covering 7 muscle groups. Tap any card to watch the movement on repeat, with form notes.</p>
           </div>
           <img class="category-banner-art" id="banner-art" src="" alt="">
         </div>
@@ -798,17 +809,31 @@
           
         </div>
         
-        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; align-items: start; margin-bottom: 2rem;">
+        <div class="nutrition-lower-grid">
           
           <!-- Food Logger Form & Logs -->
           <div class="card">
-            <h3 style="margin-bottom: 1rem;">Log Food Item</h3>
+            <h3 style="margin-bottom: 0.5rem;">Quick Add</h3>
+            <p class="quick-food-note">Common foods with approximate values for one typical serving. Home cooking varies, so treat these as estimates.</p>
+            <div class="quick-food-controls">
+              <input type="search" id="quick-food-search" placeholder="Search roti, dal, paneer, banana..." oninput="renderQuickFoods()" aria-label="Search common foods">
+              <select id="quick-food-servings" aria-label="Servings">
+                <option value="0.5">½ serving</option>
+                <option value="1" selected>1 serving</option>
+                <option value="1.5">1½ servings</option>
+                <option value="2">2 servings</option>
+                <option value="3">3 servings</option>
+              </select>
+            </div>
+            <div class="quick-food-list" id="quick-food-list"></div>
+
+            <h3 style="margin: 1.75rem 0 1rem;">Log Food Item</h3>
             <form onsubmit="logNewFood(event)" style="display: flex; flex-direction: column; gap: 1rem;">
               <div class="form-group">
                 <label for="food-name">Food Name</label>
                 <input type="text" id="food-name" placeholder="e.g. Grilled Chicken Breast (150g)" required>
               </div>
-              <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.5rem;">
+              <div class="food-macro-grid">
                 <div class="form-group">
                   <label for="food-cals">Calories</label>
                   <input type="number" id="food-cals" placeholder="kcal" required>
@@ -893,7 +918,7 @@
             </div>
             
             <form class="chat-input-row" onsubmit="submitAiChatForm(event)">
-              <input type="text" id="ai-chat-input" placeholder="Ask a question (e.g. Recommend a push workout)..." required
+              <input type="text" id="ai-chat-input" placeholder="Ask me anything (e.g. Recommend a push workout)..." maxlength="4000" required
                      style="flex: 1; background-color: var(--bg-input); border: 1px solid var(--border-color); border-radius: var(--border-radius-md); padding: 0.75rem 1rem; color: #fff; outline: none;">
               <button type="submit" class="btn btn-primary">
                 <i data-lucide="send"></i> Send
@@ -907,9 +932,9 @@
               <div style="width: 70px; height: 70px; border-radius: 50%; background: linear-gradient(135deg, var(--cream), var(--chalk)); display: flex; align-items: center; justify-content: center; margin: 0 auto 1rem; color: var(--bg-primary);">
                 <i data-lucide="bot" style="width: 32px; height: 32px;"></i>
               </div>
-              <h4>FitTrack AI Coach v1.0</h4>
+              <h4>FitTrack AI Coach v2.0</h4>
               <p style="font-size: 0.8rem; color: var(--text-secondary); margin-top: 0.5rem; line-height: 1.4;">
-                Powered by your profile metadata and local training history logs. It adapts to your changes instantly.
+                Powered by a real AI model (Claude or ChatGPT). Ask it anything - it knows your profile, remembers this conversation and can load workouts for you.
               </p>
             </div>
             
@@ -937,7 +962,7 @@
         </div>
         
         <div class="card" style="max-width: 800px;">
-          <form onsubmit="saveUserProfile(event)" class="custom-program-form">
+          <form onsubmit="saveUserProfile(event)" oninput="updateProfileSuggestion()" class="custom-program-form">
             <div class="profile-two-col">
               <div class="form-group">
                 <label for="prof-name">Full Name</label>
@@ -992,7 +1017,8 @@
               </div>
               <div class="form-group">
                 <label for="prof-cal-target">Daily Calorie Target (kcal)</label>
-                <input type="number" id="prof-cal-target" placeholder="2000" required>
+                <input type="number" id="prof-cal-target" placeholder="2000" min="800" max="6000" required>
+                <p class="prof-cal-suggest" id="prof-cal-suggest"></p>
               </div>
             </div>
             
@@ -1015,12 +1041,16 @@
         <i data-lucide="x"></i>
       </button>
       
-      <!-- Video / Loop Demonstrator -->
+      <!-- Exercise demonstration clip (YouTube, looped) -->
       <div class="modal-header-banner">
-        <video id="modal-video-player" class="modal-video" autoplay loop muted playsinline>
-          <!-- Source populated dynamically -->
-        </video>
+        <!-- YouTube's player replaces this div with the video the first
+             time a clip is opened (see playExerciseClip() in app.js). -->
+        <div id="modal-video-player" class="modal-video"></div>
+        <!-- A see-through layer on top, so taps don't pause the loop or
+             open YouTube's menus. -->
+        <div class="modal-video-shield"></div>
       </div>
+      <p class="modal-video-credit" id="modal-video-credit"></p>
       
       <div class="modal-body">
         <div class="modal-title-row">
@@ -1035,6 +1065,12 @@
           </button>
         </div>
         
+        <div class="modal-section">
+          <h4 class="modal-section-title">Your History</h4>
+          <div class="ex-history-stats" id="modal-history-stats"></div>
+          <div class="ex-history-chart-wrap" id="modal-history-chart-wrap"><canvas id="modal-history-chart"></canvas></div>
+        </div>
+
         <div class="modal-section">
           <h4 class="modal-section-title">Overview Description</h4>
           <p class="modal-text" id="modal-description">Description text.</p>
@@ -1108,6 +1144,104 @@
     <audio id="timer-alert-sound" src="https://assets.mixkit.co/active_storage/sfx/2568/2568-84.wav" preload="auto"></audio>
   </div>
   <!-- ============================================== -->
+  <!-- FIRST-LOGIN SETUP (features.js: maybeShowSetup) -->
+  <!-- ============================================== -->
+  <div id="setup-modal" class="modal-overlay">
+    <div class="modal-content" style="max-width: 640px;">
+      <form class="modal-body setup-form" onsubmit="saveSetup(event)" oninput="updateSetupPreview()">
+        <h2 class="setup-title">Welcome to FitTrack</h2>
+        <p class="setup-intro">Tell us a little about yourself so your calorie, protein and water targets fit you. You can change any of this later on the Profile page.</p>
+        <div class="profile-two-col">
+          <div class="form-group"><label for="setup-name">Name</label><input type="text" id="setup-name" maxlength="80" required></div>
+          <div class="form-group"><label for="setup-gender">Gender</label>
+            <select id="setup-gender"><option value="Male">Male</option><option value="Female">Female</option><option value="Other">Other</option></select></div>
+        </div>
+        <div class="profile-two-col setup-three-col">
+          <div class="form-group"><label for="setup-age">Age</label><input type="number" id="setup-age" min="10" max="100" placeholder="18" required></div>
+          <div class="form-group"><label for="setup-height">Height (cm)</label><input type="number" id="setup-height" min="100" max="250" placeholder="170" required></div>
+          <div class="form-group"><label for="setup-weight">Weight (kg)</label><input type="number" id="setup-weight" min="25" max="300" step="0.1" placeholder="65" required></div>
+        </div>
+        <div class="profile-two-col">
+          <div class="form-group"><label for="setup-goal">Main goal</label>
+            <select id="setup-goal">
+              <option value="Lose Weight">Lose weight</option>
+              <option value="Gain Muscle">Gain muscle</option>
+              <option value="Improve Strength">Get stronger</option>
+              <option value="Consistency">Stay consistent / maintain</option>
+            </select></div>
+          <div class="form-group"><label for="setup-activity">How active are you?</label>
+            <select id="setup-activity">
+              <option value="Sedentary">Mostly sitting, little exercise</option>
+              <option value="Light">Exercise 1-3 days a week</option>
+              <option value="Moderate">Exercise 3-5 days a week</option>
+              <option value="Active">Exercise 6-7 days a week</option>
+            </select></div>
+        </div>
+        <div class="form-group"><label for="setup-target-weight">Target weight in kg (optional)</label>
+          <input type="number" id="setup-target-weight" min="25" max="300" step="0.1" placeholder="Leave empty if you don't have one"></div>
+        <p class="setup-preview" id="setup-preview"></p>
+        <div class="setup-actions">
+          <button type="button" class="btn btn-secondary" onclick="postponeSetup()">Later</button>
+          <button type="submit" class="btn btn-primary">Save and start</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ============================================== -->
+  <!-- PAST WORKOUT: VIEW / EDIT / DELETE -->
+  <!-- ============================================== -->
+  <div id="workout-history-modal" class="modal-overlay" onclick="closeWorkoutHistory()">
+    <div class="modal-content" onclick="event.stopPropagation()" style="max-width: 680px;">
+      <button class="modal-close" onclick="closeWorkoutHistory()"><i data-lucide="x"></i></button>
+      <div class="modal-body" id="workout-history-body"></div>
+    </div>
+  </div>
+
+  <!-- ============================================== -->
+  <!-- ADD / EDIT GOAL -->
+  <!-- ============================================== -->
+  <div id="goal-modal" class="modal-overlay" onclick="closeGoalModal()">
+    <div class="modal-content" onclick="event.stopPropagation()" style="max-width: 460px;">
+      <button class="modal-close" onclick="closeGoalModal()"><i data-lucide="x"></i></button>
+      <form class="modal-body goal-form" onsubmit="saveGoal(event)">
+        <h3 id="goal-modal-title">Add a goal</h3>
+        <div class="form-group"><label for="goal-type">Goal type</label>
+          <select id="goal-type" onchange="updateGoalForm(true)">
+            <option value="Weight">Reach a bodyweight</option>
+            <option value="Consistency">Workouts per week</option>
+            <option value="Hydration">Daily water</option>
+            <option value="Lift">Lift a target weight</option>
+          </select></div>
+        <div class="form-group" id="goal-exercise-group"><label for="goal-exercise">Exercise</label>
+          <select id="goal-exercise" onchange="updateGoalForm()"></select></div>
+        <div class="form-group"><label for="goal-target" id="goal-target-label">Target</label>
+          <input type="number" id="goal-target" min="0" step="any" required></div>
+        <p class="goal-form-hint" id="goal-form-hint"></p>
+        <div class="goal-form-actions">
+          <button type="button" class="btn btn-danger" id="goal-delete-btn" onclick="deleteGoal()">Delete</button>
+          <span style="flex:1"></span>
+          <button type="submit" class="btn btn-primary">Save goal</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ============================================== -->
+  <!-- PERSONAL RECORD CELEBRATION -->
+  <!-- ============================================== -->
+  <div id="pr-modal" class="modal-overlay" onclick="closePrModal()">
+    <div class="modal-content pr-modal-content" onclick="event.stopPropagation()">
+      <div class="modal-body">
+        <div class="pr-trophy">🏆</div>
+        <h2 id="pr-modal-title">New personal record!</h2>
+        <ul class="pr-modal-list" id="pr-modal-list"></ul>
+        <button type="button" class="btn btn-primary" onclick="closePrModal()">Nice!</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============================================== -->
   <!-- SYSTEM TOAST ALERT CONTROLLERS -->
   <!-- ============================================== -->
   <div class="toast-container" id="toast-container-wrapper">
@@ -1117,5 +1251,7 @@
   <!-- Load exercise database and main application controller -->
   <script src="js/exercises.js"></script>
   <script src="js/app.js"></script>
+  <script src="js/features.js"></script>
+  <script src="js/pwa.js" defer></script>
 </body>
 </html>

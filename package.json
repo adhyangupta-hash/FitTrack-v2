@@ -1,17 +1,27 @@
 {
   "name": "fittrack",
   "version": "1.0.0",
-  "description": "FitTrack - a fitness tracking web app with a small Node + SQLite authentication layer (Class 12 school project).",
+  "description": "FitTrack - a fitness tracking web app with a Node + SQLite (libSQL/Turso) backend, AI coach and account sync (Class 12 school project).",
   "main": "server.js",
   "scripts": {
     "start": "node server.js"
   },
-  "keywords": ["fitness", "express", "sqlite", "school-project"],
+  "keywords": [
+    "fitness",
+    "express",
+    "sqlite",
+    "libsql",
+    "turso",
+    "school-project"
+  ],
   "license": "MIT",
   "dependencies": {
+    "@libsql/client": "^0.18.0",
     "bcryptjs": "^2.4.3",
-    "better-sqlite3": "^11.10.0",
-    "express": "^4.21.2",
-    "jsonwebtoken": "^9.0.2"
+    "express": "^4.22.3",
+    "jsonwebtoken": "^9.0.3"
+  },
+  "engines": {
+    "node": ">=20.12"
   }
 }

@@ -1,5 +1,14 @@
 // FitTrack Pro - Seed Exercise Database
 // Loaded globally as a simple variable to avoid CORS module restrictions on local filesystems.
+//
+// Every exercise has its own demonstration video on YouTube, but we only
+// play the few seconds where the exercise is actually being performed,
+// on a silent loop (no talking, intros or adverts):
+//   youtubeId   - the code after "watch?v=" in the YouTube link
+//   videoCredit - the YouTube channel that made the video (shown under the player)
+//   clipStart / clipEnd - the part of the video to loop, in seconds
+// Each clip was chosen by checking the video's frames, so it shows that
+// exact exercise, and every video's owner allows it to be embedded.
 
 const EXERCISES = [
   {
@@ -9,7 +18,10 @@ const EXERCISES = [
     equipment: "Barbell, Flat Bench",
     difficulty: "Intermediate",
     description: "The bench press is a classic compound exercise that targets the pectorals, anterior deltoids, and triceps. It is a cornerstone for building upper-body strength and mass.",
-    videoUrl: "https://videos.pexels.com/video-files/3125907/3125907-uhd_2560_1440_25fps.mp4", // generic fitness/gym clip
+    youtubeId: "rT7DgCr-3pg", // YouTube demo by ScottHermanFitness
+    videoCredit: "ScottHermanFitness",
+    clipStart: 182, // seconds into the video where the exercise starts
+    clipEnd: 197,   // ...and where it stops (the player loops this part)
     image: "assets/exercises/chest.jpg",
     commonMistakes: [
       "Bouncing the bar off the chest.",
@@ -25,7 +37,10 @@ const EXERCISES = [
     equipment: "Dumbbells, Incline Bench",
     difficulty: "Intermediate",
     description: "This variation targets the upper portion of the pectoral muscles (clavicular head) along with the shoulders and triceps.",
-    videoUrl: "https://videos.pexels.com/video-files/4761423/4761423-sd_500_960_25fps.mp4",
+    youtubeId: "8iPEnn-ltC8", // YouTube demo by ScottHermanFitness
+    videoCredit: "ScottHermanFitness",
+    clipStart: 77, // seconds into the video where the exercise starts
+    clipEnd: 99,   // ...and where it stops (the player loops this part)
     image: "assets/exercises/dumbbells.jpg",
     commonMistakes: [
       "Setting the incline angle too high (above 45 degrees shifts work to shoulders).",
@@ -41,7 +56,10 @@ const EXERCISES = [
     equipment: "Bodyweight",
     difficulty: "Beginner",
     description: "A fundamental bodyweight exercise that strengthens the chest, shoulders, arms, and core. Highly adaptable for all fitness levels.",
-    videoUrl: "https://videos.pexels.com/video-files/5385834/5385834-sd_500_960_25fps.mp4",
+    youtubeId: "IODxDxX7oi4", // YouTube demo by Calisthenicmovement
+    videoCredit: "Calisthenicmovement",
+    clipStart: 30, // seconds into the video where the exercise starts
+    clipEnd: 49,   // ...and where it stops (the player loops this part)
     image: "assets/exercises/bodyweight.jpg",
     commonMistakes: [
       "Sagging lower back or hips.",
@@ -57,7 +75,10 @@ const EXERCISES = [
     equipment: "Cable Machine",
     difficulty: "Intermediate",
     description: "An isolation exercise that provides constant tension on the pectoral muscles throughout the entire range of motion, excellent for muscle definition.",
-    videoUrl: "https://videos.pexels.com/video-files/4754025/4754025-sd_500_960_25fps.mp4",
+    youtubeId: "uJV_PE1V_PI", // YouTube demo by Bodybuilding.com
+    videoCredit: "Bodybuilding.com",
+    clipStart: 4, // seconds into the video where the exercise starts
+    clipEnd: 11,   // ...and where it stops (the player loops this part)
     image: "assets/exercises/chest.jpg",
     commonMistakes: [
       "Pressing the weight instead of flying (bending elbows too much).",
@@ -73,7 +94,10 @@ const EXERCISES = [
     equipment: "Pull-up Bar",
     difficulty: "Advanced",
     description: "An elite upper-body pull exercise that heavily recruits the latissimus dorsi, rhomboids, trapezius, and biceps.",
-    videoUrl: "https://videos.pexels.com/video-files/4753995/4753995-sd_500_960_25fps.mp4",
+    youtubeId: "eGo4IYlbE5g", // YouTube demo by Calisthenicmovement
+    videoCredit: "Calisthenicmovement",
+    clipStart: 3, // seconds into the video where the exercise starts
+    clipEnd: 15,   // ...and where it stops (the player loops this part)
     image: "assets/exercises/back.jpg",
     commonMistakes: [
       "Kipping or using leg swing to generate momentum.",
@@ -89,7 +113,10 @@ const EXERCISES = [
     equipment: "Barbell",
     difficulty: "Intermediate",
     description: "A powerful compound movement that targets the entire back, including the lats, traps, rhomboids, and lower back stabilizer muscles.",
-    videoUrl: "https://videos.pexels.com/video-files/4761421/4761421-sd_500_960_25fps.mp4",
+    youtubeId: "FWJR5Ve8bnQ", // YouTube demo by Max Euceda
+    videoCredit: "Max Euceda",
+    clipStart: 11, // seconds into the video where the exercise starts
+    clipEnd: 18,   // ...and where it stops (the player loops this part)
     image: "assets/exercises/plates.jpg",
     commonMistakes: [
       "Rounding the lower back (extreme injury risk).",
@@ -105,7 +132,10 @@ const EXERCISES = [
     equipment: "Cable Machine, Pulldown Bar",
     difficulty: "Beginner",
     description: "A staple machine exercise designed to mimic the pull-up, specifically targeting the latissimus dorsi to create upper back width.",
-    videoUrl: "https://videos.pexels.com/video-files/4754030/4754030-sd_500_960_25fps.mp4",
+    youtubeId: "43hWj8mfYGY", // YouTube demo by Max Euceda
+    videoCredit: "Max Euceda",
+    clipStart: 9, // seconds into the video where the exercise starts
+    clipEnd: 17,   // ...and where it stops (the player loops this part)
     image: "assets/exercises/back.jpg",
     commonMistakes: [
       "Leaning back excessively and pulling with bodyweight.",
@@ -121,7 +151,10 @@ const EXERCISES = [
     equipment: "Dumbbell, Flat Bench",
     difficulty: "Beginner",
     description: "Allows for unilateral (one-sided) back training, helping to correct strength imbalances between sides while building thickness in the lats and traps.",
-    videoUrl: "https://videos.pexels.com/video-files/4754020/4754020-sd_500_960_25fps.mp4",
+    youtubeId: "dFzUjzfih7k", // YouTube demo by Max Euceda
+    videoCredit: "Max Euceda",
+    clipStart: 12, // seconds into the video where the exercise starts
+    clipEnd: 23,   // ...and where it stops (the player loops this part)
     image: "assets/exercises/dumbbells.jpg",
     commonMistakes: [
       "Rounding the spine.",
@@ -137,7 +170,10 @@ const EXERCISES = [
     equipment: "Barbell",
     difficulty: "Advanced",
     description: "Also known as the Military Press, this compound exercise builds massive shoulders, triceps, and upper chest, while demanding core stability.",
-    videoUrl: "https://videos.pexels.com/video-files/4761427/4761427-sd_500_960_25fps.mp4",
+    youtubeId: "2yjwXTZQDDI", // YouTube demo by ScottHermanFitness
+    videoCredit: "ScottHermanFitness",
+    clipStart: 119, // seconds into the video where the exercise starts
+    clipEnd: 143,   // ...and where it stops (the player loops this part)
     image: "assets/exercises/shoulders.jpg",
     commonMistakes: [
       "Excessive arching of the lower back (leaning backward).",
@@ -153,7 +189,10 @@ const EXERCISES = [
     equipment: "Dumbbells",
     difficulty: "Beginner",
     description: "An isolation movement that targets the lateral (side) deltoid head, key to developing shoulder width and the classic 'V-taper' silhouette.",
-    videoUrl: "https://videos.pexels.com/video-files/4754013/4754013-sd_500_960_25fps.mp4",
+    youtubeId: "3VcKaXpzqRo", // YouTube demo by ScottHermanFitness
+    videoCredit: "ScottHermanFitness",
+    clipStart: 34, // seconds into the video where the exercise starts
+    clipEnd: 43,   // ...and where it stops (the player loops this part)
     image: "assets/exercises/shoulders.jpg",
     commonMistakes: [
       "Shrugging the shoulders up (using the upper traps to swing the weight).",
@@ -169,7 +208,10 @@ const EXERCISES = [
     equipment: "Cable Machine, Rope Attachment",
     difficulty: "Intermediate",
     description: "Excellent for the rear delts, rotator cuffs, and upper back. It is critical for shoulder health, posture, and balancing chest-heavy workouts.",
-    videoUrl: "https://videos.pexels.com/video-files/4754023/4754023-sd_500_960_25fps.mp4",
+    youtubeId: "rep-qVOkqgk", // YouTube demo by ScottHermanFitness
+    videoCredit: "ScottHermanFitness",
+    clipStart: 111, // seconds into the video where the exercise starts
+    clipEnd: 133,   // ...and where it stops (the player loops this part)
     image: "assets/exercises/ropes.jpg",
     commonMistakes: [
       "Pulling toward the chest instead of the forehead/nose.",
@@ -185,7 +227,10 @@ const EXERCISES = [
     equipment: "Barbell",
     difficulty: "Beginner",
     description: "The classic mass builder for the biceps. It targets the short and long heads of the bicep brachii.",
-    videoUrl: "https://videos.pexels.com/video-files/4754010/4754010-sd_500_960_25fps.mp4",
+    youtubeId: "dDI8ClxRS04", // YouTube demo by Bodybuilding.com
+    videoCredit: "Bodybuilding.com",
+    clipStart: 11, // seconds into the video where the exercise starts
+    clipEnd: 22,   // ...and where it stops (the player loops this part)
     image: "assets/exercises/arms.jpg",
     commonMistakes: [
       "Swinging the hips to lift the bar.",
@@ -201,7 +246,10 @@ const EXERCISES = [
     equipment: "Dumbbells",
     difficulty: "Beginner",
     description: "By using a neutral grip (palms facing each other), this exercise targets the brachialis and brachioradialis, adding thickness to the arms.",
-    videoUrl: "https://videos.pexels.com/video-files/4754029/4754029-sd_500_960_25fps.mp4",
+    youtubeId: "zC3nLlEvin4", // YouTube demo by ScottHermanFitness
+    videoCredit: "ScottHermanFitness",
+    clipStart: 41, // seconds into the video where the exercise starts
+    clipEnd: 59,   // ...and where it stops (the player loops this part)
     image: "assets/exercises/dumbbells.jpg",
     commonMistakes: [
       "Swinging the weights.",
@@ -217,7 +265,10 @@ const EXERCISES = [
     equipment: "Dumbbell, Flat Bench",
     difficulty: "Intermediate",
     description: "Specifically targets the long head of the triceps by stretching it in the overhead position, maximizing muscle growth.",
-    videoUrl: "https://videos.pexels.com/video-files/4754021/4754021-sd_500_960_25fps.mp4",
+    youtubeId: "-Vyt2QdsR7E", // YouTube demo by ScottHermanFitness
+    videoCredit: "ScottHermanFitness",
+    clipStart: 50, // seconds into the video where the exercise starts
+    clipEnd: 72,   // ...and where it stops (the player loops this part)
     image: "assets/exercises/arms.jpg",
     commonMistakes: [
       "Allowing elbows to flare outward excessively.",
@@ -233,7 +284,10 @@ const EXERCISES = [
     equipment: "Cable Machine, Rope Attachment",
     difficulty: "Beginner",
     description: "An isolation movement that targets the lateral and medial heads of the triceps. Excellent for achieving a deep burn and pump.",
-    videoUrl: "https://videos.pexels.com/video-files/4754015/4754015-sd_500_960_25fps.mp4",
+    youtubeId: "vB5OHsJ3EME", // YouTube demo by ScottHermanFitness
+    videoCredit: "ScottHermanFitness",
+    clipStart: 39, // seconds into the video where the exercise starts
+    clipEnd: 57,   // ...and where it stops (the player loops this part)
     image: "assets/exercises/arms.jpg",
     commonMistakes: [
       "Letting the elbows flare out or move forward and backward.",
@@ -249,7 +303,10 @@ const EXERCISES = [
     equipment: "Barbell, Squat Rack",
     difficulty: "Advanced",
     description: "The 'King of Exercises' for lower body development. Targets the quadriceps, glutes, hamstrings, calves, and core stabilizers.",
-    videoUrl: "https://videos.pexels.com/video-files/4325515/4325515-uhd_2732_1440_30fps.mp4",
+    youtubeId: "-bJIpOq-LWk", // YouTube demo by NASM
+    videoCredit: "NASM",
+    clipStart: 0, // seconds into the video where the exercise starts
+    clipEnd: 12,   // ...and where it stops (the player loops this part)
     image: "assets/exercises/legs.jpg",
     commonMistakes: [
       "Allowing knees to cave inward (valgus collapse).",
@@ -265,7 +322,10 @@ const EXERCISES = [
     equipment: "Barbell or Dumbbells",
     difficulty: "Intermediate",
     description: "A premier hip hinge movement focusing on the posterior chain, specifically targeting the hamstrings, gluteus maximus, and lower back.",
-    videoUrl: "https://videos.pexels.com/video-files/4761793/4761793-sd_500_960_25fps.mp4",
+    youtubeId: "3VXmecChYYM", // YouTube demo by Max Euceda
+    videoCredit: "Max Euceda",
+    clipStart: 9, // seconds into the video where the exercise starts
+    clipEnd: 21,   // ...and where it stops (the player loops this part)
     image: "assets/exercises/barbell.jpg",
     commonMistakes: [
       "Bending the knees too much (turns it into a regular squat).",
@@ -281,7 +341,10 @@ const EXERCISES = [
     equipment: "Leg Extension Machine",
     difficulty: "Beginner",
     description: "An isolation exercise that isolates the quadriceps, perfect for building muscular definition and targeted thigh strength.",
-    videoUrl: "https://videos.pexels.com/video-files/4754024/4754024-sd_500_960_25fps.mp4",
+    youtubeId: "YyvSfVjQeL0", // YouTube demo by ScottHermanFitness
+    videoCredit: "ScottHermanFitness",
+    clipStart: 128, // seconds into the video where the exercise starts
+    clipEnd: 150,   // ...and where it stops (the player loops this part)
     image: "assets/exercises/legs.jpg",
     commonMistakes: [
       "Letting the weight plates slam at the bottom.",
@@ -297,7 +360,10 @@ const EXERCISES = [
     equipment: "Calf Machine or Dumbbells",
     difficulty: "Beginner",
     description: "Isolates the gastrocnemius muscle of the calves, essential for lower leg power, stability, and aesthetics.",
-    videoUrl: "https://videos.pexels.com/video-files/4754022/4754022-sd_500_960_25fps.mp4",
+    youtubeId: "k67UjgvJdEk", // YouTube demo by ChadMollickDotCom
+    videoCredit: "ChadMollickDotCom",
+    clipStart: 24, // seconds into the video where the exercise starts
+    clipEnd: 38,   // ...and where it stops (the player loops this part)
     image: "assets/exercises/plates.jpg",
     commonMistakes: [
       "Bouncing at the bottom (using Achilles tendon elasticity instead of muscle).",
@@ -313,7 +379,10 @@ const EXERCISES = [
     equipment: "Pull-up Bar",
     difficulty: "Advanced",
     description: "An exceptional core builder that targets the lower abdominals, obliques, and hip flexors, requiring grip and shoulder stability.",
-    videoUrl: "https://videos.pexels.com/video-files/4753994/4753994-sd_500_960_25fps.mp4",
+    youtubeId: "hdng3Nm1x_E", // YouTube demo by ScottHermanFitness
+    videoCredit: "ScottHermanFitness",
+    clipStart: 96, // seconds into the video where the exercise starts
+    clipEnd: 112,   // ...and where it stops (the player loops this part)
     image: "assets/exercises/core.jpg",
     commonMistakes: [
       "Swinging the body to raise the legs.",
@@ -329,7 +398,10 @@ const EXERCISES = [
     equipment: "Bodyweight",
     difficulty: "Beginner",
     description: "The ultimate isometric core exercise. It builds deep abdominal strength, endurance, and full-body stability.",
-    videoUrl: "https://videos.pexels.com/video-files/4754019/4754019-sd_500_960_25fps.mp4",
+    youtubeId: "pSHjTRCQxIw", // YouTube demo by ScottHermanFitness
+    videoCredit: "ScottHermanFitness",
+    clipStart: 39, // seconds into the video where the exercise starts
+    clipEnd: 53,   // ...and where it stops (the player loops this part)
     image: "assets/exercises/core.jpg",
     commonMistakes: [
       "Sinking the hips or raising them too high.",
@@ -345,7 +417,10 @@ const EXERCISES = [
     equipment: "Medicine Ball or Dumbbell",
     difficulty: "Intermediate",
     description: "Targets the obliques and transverse abdominis. The rotational movement is excellent for athletic rotation and core strength.",
-    videoUrl: "https://videos.pexels.com/video-files/4753993/4753993-sd_500_960_25fps.mp4",
+    youtubeId: "Yg47UxxV9Vc", // YouTube demo by LivestrongWoman
+    videoCredit: "LivestrongWoman",
+    clipStart: 9, // seconds into the video where the exercise starts
+    clipEnd: 37,   // ...and where it stops (the player loops this part)
     image: "assets/exercises/core.jpg",
     commonMistakes: [
       "Moving only the arms, not rotating the shoulders.",
@@ -361,7 +436,10 @@ const EXERCISES = [
     equipment: "Treadmill",
     difficulty: "Beginner",
     description: "An essential cardiovascular workout that burns calories, improves lung capacity, and builds lower-body endurance.",
-    videoUrl: "https://videos.pexels.com/video-files/3125916/3125916-uhd_2560_1440_25fps.mp4",
+    youtubeId: "DoyRU5001d4", // YouTube demo by Live Lean TV
+    videoCredit: "Live Lean TV",
+    clipStart: 4, // seconds into the video where the exercise starts
+    clipEnd: 20,   // ...and where it stops (the player loops this part)
     image: "assets/exercises/cardio.jpg",
     commonMistakes: [
       "Holding onto the side rails while running.",
@@ -377,7 +455,10 @@ const EXERCISES = [
     equipment: "Jump Rope",
     difficulty: "Intermediate",
     description: "A high-intensity calorie burner that boosts coordination, calf strength, agility, and overall cardiovascular fitness.",
-    videoUrl: "https://videos.pexels.com/video-files/5385817/5385817-sd_500_960_25fps.mp4",
+    youtubeId: "wqN5bRkZPK0", // YouTube demo by Tony Jeffries
+    videoCredit: "Tony Jeffries",
+    clipStart: 51, // seconds into the video where the exercise starts
+    clipEnd: 70,   // ...and where it stops (the player loops this part)
     image: "assets/exercises/hiit.jpg",
     commonMistakes: [
       "Jumping too high off the floor (should be minimal).",
@@ -393,7 +474,10 @@ const EXERCISES = [
     equipment: "Bodyweight",
     difficulty: "Intermediate",
     description: "A full-body explosive exercise that combines a squat, push-up, and vertical jump. Incredible for conditioning and calorie burning.",
-    videoUrl: "https://videos.pexels.com/video-files/5385827/5385827-sd_500_960_25fps.mp4",
+    youtubeId: "G2hv_NYhM-A", // YouTube demo by BuiltLean
+    videoCredit: "BuiltLean",
+    clipStart: 7, // seconds into the video where the exercise starts
+    clipEnd: 13,   // ...and where it stops (the player loops this part)
     image: "assets/exercises/hiit.jpg",
     commonMistakes: [
       "Allowing the lower back to sag during the plank phase.",

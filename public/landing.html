@@ -6,6 +6,14 @@
   <title>FitTrack &mdash; Train Smarter. Track Everything.</title>
   <meta name="description" content="FitTrack is an all-in-one fitness workspace: log workouts, learn 25+ exercises through HD video, track macros and water, and watch your progress compound.">
   <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+  <!-- Installable app (PWA): app name, icons and colours for "Add to Home Screen" -->
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="theme-color" content="#0B0B0B">
+  <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="FitTrack">
   <link rel="stylesheet" href="css/landing.css">
 </head>
 <body>
@@ -79,11 +87,11 @@
       </p>
 
       <div class="hero-ctas">
-        <a href="auth.html?plan=trial" class="btn btn-primary btn-lg">Start Free Trial</a>
+        <a href="auth.html?plan=trial" class="btn btn-primary btn-lg">Start Free</a>
         <a href="#features" class="btn btn-outline btn-lg" data-scroll>See Features</a>
       </div>
 
-      <p class="hero-note">Free 7-day trial &middot; No card needed &middot; Your data stays on your device</p>
+      <p class="hero-note">Free to use &middot; No card needed &middot; Your data is saved to your account</p>
     </div>
 
     <a href="#stats" class="hero-scroll-hint" data-scroll aria-label="Scroll down">
@@ -293,7 +301,7 @@
         <div class="step">
           <div class="step-num">1</div>
           <h3>Create your account</h3>
-          <p>Name, email, password. Pick a plan if you want &mdash; the trial needs no card.</p>
+          <p>Name, email, password. Pick a plan if you want &mdash; no card needed.</p>
         </div>
         <div class="step">
           <div class="step-num">2</div>
@@ -384,15 +392,15 @@
 
       <div class="price-grid reveal">
         <div class="price-card">
-          <h3 class="price-name">Free Trial</h3>
-          <div class="price-amount">&#8377;0<small>/7 days</small></div>
+          <h3 class="price-name">Free</h3>
+          <div class="price-amount">&#8377;0<small>/forever</small></div>
           <ul class="price-list">
             <li>Full workout logger</li>
             <li>All 25+ exercises</li>
             <li>Progress charts</li>
             <li>Nutrition &amp; water tracking</li>
           </ul>
-          <a href="auth.html?plan=trial" class="btn btn-outline btn-block">Start Free Trial</a>
+          <a href="auth.html?plan=trial" class="btn btn-outline btn-block">Start Free</a>
         </div>
 
         <div class="price-card is-featured">
@@ -400,7 +408,7 @@
           <h3 class="price-name">Pro</h3>
           <div class="price-amount">&#8377;299<small>/month</small></div>
           <ul class="price-list">
-            <li>Everything in Free Trial</li>
+            <li>Everything in Free</li>
             <li>Custom program builder</li>
             <li>AI coach conversations</li>
             <li>Export your data to CSV</li>
@@ -488,5 +496,6 @@
   </footer>
 
   <script src="js/landing.js"></script>
+  <script src="js/pwa.js" defer></script>
 </body>
 </html>
